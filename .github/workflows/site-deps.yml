@@ -299,7 +299,7 @@ jobs:
       # integration branch's flake.lock pins (never the PR's), every dependency from that
       # revision's py/wordpress_nix_tools/uv.lock by hash, standards-core from
       # Avunu/python-devops-nix at the revision that lock names. Before the App's token.
-      - uses: Avunu/python-devops-nix/.github/actions/standards-install@7391ef964c14e16e6dc29d77bb905274bb4e5774 # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
+      - uses: Avunu/python-devops-nix/.github/actions/standards-install@0423b4a293b4eff7cb03c27f85eb51e975c5e359 # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
         with:
           cli: wordpress-nix
           engine-input: wordpress-nix
@@ -456,7 +456,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: Avunu/python-devops-nix/.github/actions/standards-install@7391ef964c14e16e6dc29d77bb905274bb4e5774 # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
+      - uses: Avunu/python-devops-nix/.github/actions/standards-install@0423b4a293b4eff7cb03c27f85eb51e975c5e359 # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
         with:
           cli: wordpress-nix
           engine-input: wordpress-nix
@@ -606,7 +606,7 @@ jobs:
           persist-credentials: false
 
       # From the integration branch's flake.lock, never a PR's: this job holds a write token.
-      - uses: Avunu/python-devops-nix/.github/actions/standards-install@7391ef964c14e16e6dc29d77bb905274bb4e5774 # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
+      - uses: Avunu/python-devops-nix/.github/actions/standards-install@0423b4a293b4eff7cb03c27f85eb51e975c5e359 # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
         with:
           cli: wordpress-nix
           engine-input: wordpress-nix
@@ -639,7 +639,7 @@ jobs:
           ref: ${{ inputs.integration-branch }}
           persist-credentials: false
 
-      - uses: Avunu/python-devops-nix/.github/actions/standards-install@7391ef964c14e16e6dc29d77bb905274bb4e5774 # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
+      - uses: Avunu/python-devops-nix/.github/actions/standards-install@0423b4a293b4eff7cb03c27f85eb51e975c5e359 # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
         with:
           cli: wordpress-nix
           engine-input: wordpress-nix
