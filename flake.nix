@@ -23,7 +23,7 @@
     # and builds the checks. Its own inputs are nixpkgs and flake-parts, both
     # followed, so it adds one node to the lock.
     python-devops-nix = {
-      url = "github:Avunu/python-devops-nix";
+      url = "github:Avunu/python-devops-nix/release";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
     };
