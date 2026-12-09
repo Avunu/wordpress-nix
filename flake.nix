@@ -157,6 +157,9 @@
               # The conversion commands and the site CI steps (docs/reference/wordpress-nix-cli.md).
               wordpress-nix = tools.wordpressNix;
               wordpress-nix-tools = tools.package;
+              # committed, for pr-policy.yml (`wordpress-nix policy --pr`), from this
+              # flake's nixpkgs.
+              inherit (pkgs) committed;
             }
           );
 

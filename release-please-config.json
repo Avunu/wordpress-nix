@@ -1,0 +1,28 @@
+{
+	"$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+	"release-type": "simple",
+	"include-v-in-tag": true,
+	"include-component-in-tag": false,
+	"bootstrap-sha": "1268b3764a5d2f55eba43094e6f07e307d467230",
+	"packages": {
+		".": {
+			"package-name": "wordpress-nix",
+			"changelog-path": "CHANGELOG.md",
+			"extra-files": [
+				{
+					"type": "generic",
+					"path": "py/wordpress_nix_tools/wordpress_nix_tools/__init__.py"
+				},
+				{
+					"type": "toml",
+					"path": "py/wordpress_nix_tools/pyproject.toml",
+					"jsonpath": "$.project.version"
+				},
+				{
+					"type": "generic",
+					"path": "templates/bedrock-site/flake.nix"
+				}
+			]
+		}
+	}
+}

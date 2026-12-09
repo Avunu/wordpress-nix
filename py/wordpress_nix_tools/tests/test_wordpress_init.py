@@ -120,6 +120,9 @@ def test_template_flake_render(repo, tmp_path):
     assert 'php = "php85";' in text
     assert 'developmentOnlyPlugins = [ "wpcodebox2" ];' in text
     assert 'activeTheme = "cwicly";' in text
+    # release-please's marker moves the template's tag; a site never carries it.
+    assert "x-release-please" not in text
+    assert 'inputs.wordpress-nix.url = "github:Avunu/wordpress/v' in text
 
 
 def test_dependabot_time_is_stable_and_early():

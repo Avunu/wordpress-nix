@@ -1,0 +1,65 @@
+# wordpress-nix's commit rules, checked by `committed` in the pr-policy workflow
+# (.github/workflows/pr-policy.yml: `wordpress-nix policy --pr --major-free`;
+# docs/production/releases.md, "Releasing wordpress-nix").
+# Conventional commits: `fix:` makes a patch release, `feat:` a minor one. The
+# pr-policy check refuses `!` and BREAKING CHANGE: a major release is a
+# deliberate `Release-As: <N>.0.0` footer.
+style = "conventional"
+allowed_types = [
+  "build",
+  "chore",
+  "ci",
+  "docs",
+  "feat",
+  "fix",
+  "perf",
+  "refactor",
+  "revert",
+  "style",
+  "test",
+  "deprecate",
+]
+# A scope is optional; when there is one it names a part of wordpress-nix. `deps` is
+# Dependabot's and `main` is release-please's (`chore(main): release X.Y.Z`).
+allowed_scopes = [
+  "audit",
+  "ci",
+  "cli",
+  "cutover",
+  "db",
+  "deps",
+  "devenv",
+  "docs",
+  "edge",
+  "flake",
+  "init",
+  "legacy",
+  "lockcheck",
+  "main",
+  "media",
+  "module",
+  "mu-plugins",
+  "nixos",
+  "php",
+  "policy",
+  "release",
+  "repo",
+  "rollout",
+  "scaffold",
+  "site",
+  "standards",
+  "sync",
+  "template",
+  "tests",
+  "tools",
+  "verify",
+  "worker",
+]
+subject_length = 100
+line_length = 0
+subject_capitalized = false
+subject_not_punctuated = true
+imperative_subject = false
+no_wip = true
+no_fixup = true
+merge_commit = false
