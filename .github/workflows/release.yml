@@ -1,0 +1,134 @@
+name: release
+
+# wordpress-nix's own releases (docs/production/releases.md, "Releasing wordpress-nix"),
+# on GITHUB_TOKEN alone, as odoo-nix's:
+#
+#   release-please  opens or updates the release pull request on main, and on its merge
+#                   tags vX.Y.Z (version.txt, CHANGELOG.md, wordpress-nix-tools' two
+#                   version locations and the site template's wordpress-nix tag move
+#                   together: release-please-config.json). `fix:` is a patch, `feat:` a
+#                   minor; a major is only a `Release-As: <N>.0.0` footer (pr-policy
+#                   refuses `!` and BREAKING CHANGE).
+#   dispatch-ci     a GITHUB_TOKEN push raises no event, so this dispatches check.yml
+#                   (`flake`; no VM tests) and pr-policy.yml (`pr-policy`) on the release
+#                   pull request's branch, each only while its check is absent on the head.
+#   fast-forward    moves `release` to the new tag by a REST PATCH with force=false, or
+#                   creates it, and fails unless it then equals the tag.
+#
+# What follows a release is by hand, in the documented order: the library's lock, the
+# cluster's `cluster` pin, then rollout.yml for the sites.
+#
+# The daily cron catches merges that raise no push (an auto-merge enabled with
+# GITHUB_TOKEN) and retries a dispatch that failed.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "15 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","nixos"]') }}
+    timeout-minutes: 10
+    permissions:
+      contents: write # tags and releases
+      pull-requests: write # the release PR
+    outputs:
+      releases_created: ${{ steps.rp.outputs.releases_created }}
+      sha: ${{ steps.rp.outputs.sha }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - id: rp
+        continue-on-error: true
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          target-branch: main
+
+      - if: steps.rp.outcome == 'failure'
+        run: |
+          echo "::error::release-please failed. If the log says GitHub Actions is not permitted to create pull requests, allow it under Settings > Actions > General > Workflow permissions."
+          exit 1
+
+  dispatch-ci:
+    needs: release-please
+    if: always() && needs.release-please.result == 'success'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","nixos"]') }}
+    timeout-minutes: 10
+    permissions:
+      actions: write # gh workflow run
+      checks: read # which checks already ran on the release PR's head
+      pull-requests: read # the open release PR
+    steps:
+      - name: Run check.yml and pr-policy.yml on the release PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          pr=$(gh pr list -R "$REPO" --state open --json headRefName,headRefOid \
+            -q '[.[] | select(.headRefName | startswith("release-please--branches--main"))][0] // empty | "\(.headRefName) \(.headRefOid)"')
+          if [ -z "$pr" ]; then
+            echo "no open release PR"
+            exit 0
+          fi
+          read -r branch sha <<<"$pr"
+          for pair in flake=check.yml pr-policy=pr-policy.yml; do
+            check="${pair%%=*}" workflow="${pair#*=}"
+            runs=$(gh api "repos/$REPO/commits/$sha/check-runs?check_name=$check" -q .total_count)
+            if [ "$runs" = 0 ]; then
+              echo "dispatching $workflow on $branch ($sha)"
+              gh workflow run "$workflow" -R "$REPO" --ref "$branch"
+            else
+              echo "$check already ran on $sha"
+            fi
+          done
+
+  fast-forward:
+    needs: release-please
+    if: needs.release-please.outputs.releases_created == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","nixos"]') }}
+    timeout-minutes: 10
+    permissions:
+      contents: write # move release
+    steps:
+      - name: Fast-forward release to the new tag, and check it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ needs.release-please.outputs.sha }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::release-please's tag ${TAG@Q} is not vX.Y.Z"
+            exit 1
+          fi
+          branch=release
+          tagged=$(gh api "repos/$REPO/commits/$TAG" -q .sha)
+          if [ "$tagged" != "$SHA" ]; then
+            echo "::error::$TAG is $tagged, not release-please's $SHA"
+            exit 1
+          fi
+          if gh api "repos/$REPO/git/ref/heads/$branch" --silent 2>/dev/null; then
+            echo "fast-forwarding $branch to $TAG ($SHA)"
+            gh api -X PATCH "repos/$REPO/git/refs/heads/$branch" -f sha="$SHA" -F force=false --silent
+          else
+            echo "creating $branch at $TAG ($SHA)"
+            gh api -X POST "repos/$REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$SHA" --silent
+          fi
+          now=$(gh api "repos/$REPO/git/ref/heads/$branch" -q .object.sha)
+          if [ "$now" != "$SHA" ]; then
+            echo "::error::$branch is $now after the update, not $TAG ($SHA)"
+            exit 1
+          fi

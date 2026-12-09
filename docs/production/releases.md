@@ -4,7 +4,7 @@ description: "How a site is deployed by the cluster rather than released, and ho
 nav_title: Releases
 order: 4
 tags: [deployment, production]
-updated: 2026-11-24
+updated: 2026-12-09
 ---
 
 # Releases and the cluster
@@ -44,7 +44,7 @@ so the others merge, and proposes a hold for the broken one.
 
 In this order, and no other:
 
-1. **wordpress-nix** releases `vX.Y.Z`.
+1. **wordpress-nix** releases `vX.Y.Z` (below, "Releasing wordpress-nix").
 2. **nixos-cluster-orchestration** bumps `wordpress-nix` in its `flake.lock`
    (library CI).
 3. **cluster-ovh-01**: a hand-made PR bumps the `cluster` revision. Its merge
@@ -72,6 +72,26 @@ The rollout's App is the environment `wordpress-nix-rollout`'s own
 (`WORDPRESS_NIX_ROLLOUT_APP_ID` variable, `WORDPRESS_NIX_ROLLOUT_PRIVATE_KEY`
 secret), with Contents, Pull requests and Workflows write on the site
 repositories and Contents read on cluster-ovh-01. No other job sees it.
+
+## Releasing wordpress-nix
+
+As frappe-nix and odoo-nix do, with release-please (`.github/workflows/release.yml`,
+`release-please-config.json`, `.release-please-manifest.json`):
+
+- Every pull request title and commit is a conventional commit (`committed.toml`,
+  checked by `pr-policy.yml` with `wordpress-nix policy --pr --major-free`). `fix:` makes
+  a patch release and `feat:` a minor one; `ci:`, `docs:`, `chore:`, `test:` and
+  `refactor:` make none. `!` and `BREAKING CHANGE` are refused: a major release is a
+  deliberate `Release-As: <N>.0.0` footer on the merged commit.
+- On every push to `main`, release-please opens or updates the release pull request
+  `chore(main): release X.Y.Z`. It moves `version.txt`, `CHANGELOG.md`,
+  wordpress-nix-tools' version (`pyproject.toml`, `__init__.py`) and the tag the site
+  template's flake follows, together. Its pushes raise no event, so `release.yml`
+  dispatches `check.yml` (`flake`) and `pr-policy.yml` on it.
+- Merging it tags `vX.Y.Z`, publishes the GitHub release, and fast-forwards the
+  `release` branch to the tag.
+
+Then steps 2 to 4 above, by hand, in that order.
 
 ## Rollback
 

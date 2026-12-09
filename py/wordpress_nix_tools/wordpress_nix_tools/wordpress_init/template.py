@@ -49,7 +49,8 @@ def render_flake(text: str, st: Run) -> str:
     )
     for pattern, value in subs:
         text = re.sub(pattern, lambda _m, v=value: v, text, count=1)
-    return text
+    # release-please's marker (it moves the template's tag) is wordpress-nix's, not the site's.
+    return re.sub(r" *# x-release-please-version", "", text)
 
 
 def render_template(st: Run) -> Path:
