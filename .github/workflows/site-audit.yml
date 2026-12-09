@@ -321,12 +321,23 @@ jobs:
             echo "XDG_CONFIG_HOME=$RUNNER_TEMP/config" >> "$GITHUB_ENV"
           fi
 
+      # The action's own installer no longer serves x86_64-linux ("not found: cachix"), so build the binary.
+      - if: steps.cache.outputs.kind == 'cachix'
+        name: Provide cachix
+        id: cachix
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/nixos-unstable#cachix")"
+          echo "$out/bin" >> "$GITHUB_PATH"
+          echo "bin=$out/bin/cachix" >> "$GITHUB_OUTPUT"
+
       - if: steps.cache.outputs.kind == 'cachix'
         uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: ${{ steps.cache.outputs.name }}
           authToken: ${{ secrets.NIX_CACHE_READ_TOKEN }}
           skipPush: true
+          cachixBin: ${{ steps.cachix.outputs.bin }}
 
       - if: steps.cache.outputs.kind == 'attic'
         name: attic
