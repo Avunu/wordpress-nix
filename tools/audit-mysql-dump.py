@@ -63,6 +63,11 @@ from typing import Iterator
 # only find the START of a statement, which audit() then gathers to its `;`.
 RE_INSERT = re.compile(r"^INSERT INTO `([A-Za-z0-9_$]+)`(\s*\([^)]*\))?\s+VALUES\b", re.I)
 
+# mysqldump writes foreign keys inside CREATE TABLE. InnoDB names a constraint once
+# per schema, but older servers let two tables each carry one called `1` (Shield's
+# icwp_wpsf_* tables do): such a dump fails to restore with errno 121.
+RE_CREATE_TABLE = re.compile(r"^CREATE TABLE `([^`]+)`", re.I)
+RE_CONSTRAINT = re.compile(r"^(\s*CONSTRAINT\s+)`([^`]+)`(\s+FOREIGN\s+KEY\b)", re.I)
 RE_DEFINER = re.compile(r"DEFINER\s*=\s*`[^`]*`@`[^`]*`\s*", re.I)
 RE_TRIGGER = re.compile(r"\bTRIGGER\b", re.I)
 RE_EVENT = re.compile(r"\bEVENT\s+`", re.I)
@@ -191,6 +196,8 @@ class Findings:
     session_tokens: int = 0
     mainwp_options: list[str] = field(default_factory=list)
     options: dict[str, str] = field(default_factory=dict)
+    # Foreign-key names a second table reuses, as (table, old name, new name).
+    renamed_constraints: list[tuple[str, str, str]] = field(default_factory=list)
     report: list[Finding] = field(default_factory=list)
 
     @property
@@ -237,6 +244,10 @@ def audit(src: Iterator[str], out, strip: bool) -> Findings:
     gather_head = ""
     # A view's leading lines, held until its VIEW line says what they are.
     view_head: list[str] = []
+    # Constraint names already taken in the schema, and the table being created.
+    constraint_names: set[str] = set()
+    creating = ""
+    fk_seq: dict[str, int] = {}
 
     def flush_block() -> None:
         nonlocal pending
@@ -371,6 +382,27 @@ def audit(src: Iterator[str], out, strip: bool) -> Findings:
                 out.write("".join(RE_DEFINER.sub("", h) if strip else h for h in view_head))
             view_head = []
 
+        if gathering is None:
+            cm = RE_CREATE_TABLE.match(line)
+            if cm:
+                creating = cm.group(1)
+            km = RE_CONSTRAINT.match(line) if creating else None
+            if km:
+                name = km.group(2)
+                if name.lower() in constraint_names:
+                    # Renamed the way InnoDB names an unnamed one: <table>_ibfk_<n>.
+                    new = name
+                    while new.lower() in constraint_names:
+                        fk_seq[creating] = fk_seq.get(creating, 0) + 1
+                        new = f"{creating}_ibfk_{fk_seq[creating]}"
+                    f.renamed_constraints.append((creating, name, new))
+                    if strip:
+                        line = line[: km.start(2) - 1] + f"`{new}`" + line[km.end(2) + 1 :]
+                    name = new
+                constraint_names.add(name.lower())
+            elif creating and line.startswith(")"):
+                creating = ""
+
         if gathering is None and RE_DEFINER.search(line):
             f.definers += 1
             if strip:
@@ -488,6 +520,12 @@ def report(f: Findings, path: str, stream, accepted: set[str], stripped: bool) -
         verb = "removed" if stripped else "found (--strip removes them)"
         w(f"\nCredentials that would survive the move, {verb}: {'; '.join(creds)}\n")
 
+    if f.renamed_constraints:
+        verb = "renamed" if stripped else "found: the dump will not restore (errno 121); --strip renames them"
+        w(f"\nForeign-key names reused across tables, {verb}:\n")
+        for table, old, new in f.renamed_constraints:
+            w(f"  {table}: `{old}` -> `{new}`\n")
+
     w(f"\nAccounts holding `administrator` ({len(f.privileged)}):\n")
     if not f.privileged:
         w("  none found — check the table prefix if that is unexpected.\n")
@@ -593,6 +631,9 @@ def main(argv: list[str] | None = None) -> int:
                 "applicationPasswords": f.app_passwords,
                 "sessionTokens": f.session_tokens,
                 "mainwpOptions": f.mainwp_options,
+                "renamedConstraints": [
+                    {"table": t, "from": old, "to": new} for t, old, new in f.renamed_constraints
+                ],
                 "findings": [
                     {"id": item.id, "message": item.message, "accepted": item.id in accepted}
                     for item in f.report

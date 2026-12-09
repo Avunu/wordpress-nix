@@ -134,6 +134,11 @@ pkgs.runCommand "audit-mysql-dump-test"
               home-mismatch admin-unconfirmed:5 survey-mismatch:events; do
       has "OPEN     $id" v3-report.txt "finding $id is missing"
     done
+    # Two tables reusing the foreign-key name `1` (Shield's icwp_wpsf_* tables on an
+    # older server): reported, since the dump will not restore as it is.
+    has 'wpx_icwp_wpsf_at_meta: `1` -> `wpx_icwp_wpsf_at_meta_ibfk_1`' v3-report.txt \
+      "a reused foreign-key name is not reported"
+    if grep -q 'wpx_icwp_wpsf_at_logs: `1`' v3-report.txt; then fail "the first use of a name was renamed"; fi
     if grep -q 'lazy_big' v3-report.txt; then fail "a non-autoloaded option was reported as obfuscated"; fi
 
     accept="--accept option-obfuscated:wp_cache_x --accept option-script:widget_custom_html \
@@ -151,6 +156,12 @@ pkgs.runCommand "audit-mysql-dump-test"
                "(10,1,'wpx_capabilities','a:1:{s:13:\\\"administrator\\\";b:1;}')"; do
       grep -qF "$row" v3-clean.sql || fail "a kept tuple changed or was lost: $row"
     done
+    # --strip renames the second `1`, and only the constraint: the comment that
+    # quotes it, and the first table's, are left alone.
+    grep -qF 'CONSTRAINT `wpx_icwp_wpsf_at_meta_ibfk_1` FOREIGN KEY (`log_ref`)' v3-clean.sql \
+      || fail "the reused foreign-key name was not renamed"
+    [ "$(grep -c 'CONSTRAINT `1` FOREIGN KEY (`req_ref`)' v3-clean.sql)" = 1 ] || fail "the first constraint changed"
+    grep -qF "COMMENT 'CONSTRAINT \`1\` FOREIGN KEY in a comment'" v3-clean.sql || fail "a column comment changed"
     grep -qF "INSERT INTO \`wpx_wpcb_snippets\`" v3-clean.sql || fail "the snippet table was dropped"
     audit-mysql-dump v3-clean.sql --survey "$surveyV3" $accept > /dev/null 2>&1 \
       || fail "the stripped v3 dump must audit clean with its findings accepted"

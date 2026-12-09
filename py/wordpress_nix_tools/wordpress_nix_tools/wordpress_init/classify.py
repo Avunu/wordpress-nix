@@ -172,6 +172,18 @@ def _is_published_copy(item: Item, catalog: wporg.Catalog, st: Run) -> bool:
     return wporg.published_share(st.root / item.source, published) >= PUBLISHED_COPY_SHARE
 
 
+def missing_companion(item: Item, companion: str | None, items: list[Item]) -> str | None:
+    """A kept db-code plugin whose companion is not on disk: production runs only the
+    companion (D12), so every database snippet would silently stop."""
+    if not companion or item.disp == "drop" or any(o.name == companion and o.present for o in items):
+        return None
+    return (
+        f"{item.slug} is development-only, and {companion} is not on disk: its database "
+        f"snippets would not run in production. Generate it (WPCodeBox 2 → Settings → "
+        f"Functionality Plugin) and pull again before converting"
+    )
+
+
 def _collides(item: Item, info: wporg.Info, catalog: wporg.Catalog, st: Run) -> bool:
     """Another plugin under a wordpress.org slug: its author differs, or it names
     none and is a version wordpress.org never released (a fork), and its code is not
@@ -391,6 +403,9 @@ def classify(st: Run, catalog: wporg.Catalog) -> None:
         for other in st.items:
             if other.name == companion and other.disp == "drop" and other.reason.startswith("inactive"):
                 other.disp, other.reason = "commit", f"the committed snippets of {item.slug} (D12)"
+        missing = missing_companion(item, companion, st.items)
+        if missing:
+            st.warn(missing)
 
     st.woocommerce = any(i.slug == "woocommerce" and i.disp != "drop" for i in st.items)
     active_theme = st.stylesheet if st.stylesheet in themes else ""
