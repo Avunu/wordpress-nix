@@ -24,6 +24,22 @@ INSERT INTO `wpx_users` VALUES (1,'admin','$P$a','admin','admin@legacy.example',
 DROP TABLE IF EXISTS `wpx_wpcb_snippets`;
 CREATE TABLE `wpx_wpcb_snippets` (`id` bigint, `title` varchar(255), `code` longtext) ENGINE=InnoDB;
 INSERT INTO `wpx_wpcb_snippets` VALUES (3,'Footer tweak','add_action(\'wp_footer\', function () { echo 1; });');
+DROP TABLE IF EXISTS `wpx_icwp_wpsf_at_logs`;
+CREATE TABLE `wpx_icwp_wpsf_at_logs` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `req_ref` int(11) unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `1` FOREIGN KEY (`req_ref`) REFERENCES `wpx_icwp_wpsf_req_logs` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+DROP TABLE IF EXISTS `wpx_icwp_wpsf_at_meta`;
+CREATE TABLE `wpx_icwp_wpsf_at_meta` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `log_ref` int(11) unsigned NOT NULL,
+  `meta_key` varchar(32) NOT NULL DEFAULT '' COMMENT 'CONSTRAINT `1` FOREIGN KEY in a comment',
+  PRIMARY KEY (`id`),
+  KEY `log_ref` (`log_ref`),
+  CONSTRAINT `1` FOREIGN KEY (`log_ref`) REFERENCES `wpx_icwp_wpsf_at_logs` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
 DELIMITER ;;
 /*!50106 CREATE*/ /*!50117 DEFINER=`olduser`@`localhost`*/ /*!50106 EVENT `nightly_admin` ON SCHEDULE EVERY 1 DAY DO UPDATE `wpx_usermeta` SET meta_value = 'a:1:{s:13:"administrator";b:1;}' WHERE user_id = 5 */ ;;
 DELIMITER ;

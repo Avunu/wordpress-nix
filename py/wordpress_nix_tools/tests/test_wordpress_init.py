@@ -280,3 +280,17 @@ def test_an_authorless_fork_at_an_unreleased_version_collides_and_drops(tmp_path
     classify.classify_item(run_for(tmp_path, repo), item, _Catalog("Bagus", {"jwt-auth.php": "0" * 64}))
     assert item.has("collision")
     assert item.disp == "drop"
+
+
+def test_a_development_only_plugin_without_its_companion_warns():
+    wpcb = Item(kind="plugin", name="wpcodebox2", disp="commit")
+    fp = Item(kind="plugin", name="wpcodebox_functionality_plugin", disp="commit")
+    companion = "wpcodebox_functionality_plugin"
+    assert classify.missing_companion(wpcb, companion, [wpcb, fp]) is None
+    assert "would not run in production" in classify.missing_companion(wpcb, companion, [wpcb])
+    # Absent on disk (active in the database only) counts as missing.
+    gone = Item(kind="plugin", name=companion, present=False, disp="drop")
+    assert classify.missing_companion(wpcb, companion, [wpcb, gone])
+    # Dropped, or no companion at all: nothing to say.
+    assert classify.missing_companion(Item(kind="plugin", name="wpcodebox2", disp="drop"), companion, []) is None
+    assert classify.missing_companion(wpcb, None, [wpcb]) is None
