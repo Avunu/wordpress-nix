@@ -60,10 +60,23 @@ jobs:
       # Installs the `cachix` binary and configures the cache as a substituter. Pushing is done by hand
       # below: the action's daemon mode would push every path built during the job, build-time-only
       # inputs included.
+      #
+      # The binary comes from this flake's pinned nixpkgs instead of the action's own installer: that one
+      # downloads a per-system manifest from cachix.org which no longer lists x86_64-linux, so on the
+      # self-hosted runner it fell through to a nixpkgs tarball and died with "not found: cachix".
+      - name: Provide cachix
+        id: cachix
+        run: |
+          set -euo pipefail
+          out="$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#cachix)"
+          echo "$out/bin" >> "$GITHUB_PATH"
+          echo "bin=$out/bin/cachix" >> "$GITHUB_OUTPUT"
+
       - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: wordpress-nix
           skipPush: true
+          cachixBin: ${{ steps.cachix.outputs.bin }}
 
       # Everything the packages are built from is in this flake's lock, so the outputs are reproducible
       # and what a consumer's own build would produce.
