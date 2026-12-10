@@ -259,10 +259,13 @@ php.buildComposerProject2 (
         fi
       done
 
-      # Committed code is the one part of web/app no registry vouches for.
+      # Committed code is the one part of web/app no registry vouches for. Only a parse error
+      # fails: deprecations (an implicitly nullable parameter in vendored code, under PHP 8.4)
+      # are not reported, since `php -l` prints them and exits non-zero though the file parses.
       (cd ${cleanedSrc} && find web/app -name '*.php' -print0) \
-        | (cd ${cleanedSrc} && xargs -0 -r -n 100 -P "$NIX_BUILD_CORES" php -n -l) \
-        | { grep -v '^No syntax errors detected' || true; } > "$TMPDIR/lint"
+        | (cd ${cleanedSrc} && xargs -0 -r -n 100 -P "$NIX_BUILD_CORES" \
+            php -n -d error_reporting='E_ALL & ~E_DEPRECATED' -l) \
+        | { grep -v -e '^No syntax errors detected' -e '^[[:space:]]*$' || true; } > "$TMPDIR/lint"
       if [[ -s "$TMPDIR/lint" ]]; then
         cat "$TMPDIR/lint" >&2
         echo "mkBedrockSite: committed PHP under web/app does not parse" >&2
