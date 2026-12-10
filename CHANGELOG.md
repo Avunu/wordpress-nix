@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.1](https://github.com/Avunu/wordpress-nix/compare/v3.0.0...v3.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* name the repository Avunu/wordpress-nix everywhere ([#107](https://github.com/Avunu/wordpress-nix/issues/107)) ([a23ebf2](https://github.com/Avunu/wordpress-nix/commit/a23ebf2cd4c29447b3c1bb77c9c0dc19026a2ea2))
+
 ## [3.0.0](https://github.com/Avunu/wordpress-nix/compare/v3.0.0...v3.0.0) (2026-12-09)
 
 
