@@ -3,7 +3,7 @@
 
   # nixpkgs arrives through wordpress-nix (and, in the cluster, through
   # cluster/wordpress-nix); the site declares nothing else.
-  inputs.wordpress-nix.url = "github:Avunu/wordpress/v3.0.0"; # x-release-please-version
+  inputs.wordpress-nix.url = "github:Avunu/wordpress-nix/v3.0.0"; # x-release-please-version
 
   # wordpress-nix's cache holds the optimized PHP and FrankenPHP builds, which
   # cache.nixos.org lacks. Nix only honours a flake's own nixConfig.

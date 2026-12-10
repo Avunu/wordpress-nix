@@ -22,7 +22,7 @@ for the last steps.
 ## 1. The site
 
 ```sh
-nix flake new -t github:Avunu/wordpress site-mysite
+nix flake new -t github:Avunu/wordpress-nix site-mysite
 cd site-mysite
 ```
 

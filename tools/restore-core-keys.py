@@ -14,7 +14,7 @@ Usage: restore-core-keys <dump.sql> <standard-schema.sql> <out.sql>
 
 The Nix package supplies standard-schema.sql from --core DIR, a Bedrock site's
 web/wp, or the platform's pinned core:
-    nix run github:Avunu/wordpress#restore-core-keys -- dump.sql fixed.sql
+    nix run github:Avunu/wordpress-nix#restore-core-keys -- dump.sql fixed.sql
 """
 import re
 import sys

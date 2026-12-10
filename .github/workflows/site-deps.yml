@@ -73,7 +73,7 @@ on:
           The repository wordpress-nix-tools is installed from in the jobs that can hold the
           App's key, as owner/name: the site's flake.lock must lock wordpress-nix from it.
         type: string
-        default: Avunu/wordpress
+        default: Avunu/wordpress-nix
       wordpress-nix-override:
         description: wordpress-nix's self-test only (a path in the workspace)
         type: string

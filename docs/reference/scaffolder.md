@@ -1,15 +1,15 @@
 ---
 title: Scaffolder
-description: "The flags, modes and exit codes of wordpress-init, the program behind nix run github:Avunu/wordpress that creates, converts and reconciles Bedrock sites."
+description: "The flags, modes and exit codes of wordpress-init, the program behind nix run github:Avunu/wordpress-nix that creates, converts and reconciles Bedrock sites."
 order: 4
 tags: [reference, wordpress-init, cli, scaffolding]
 updated: 2026-11-21
 ---
 
-`nix run github:Avunu/wordpress` runs `wordpress-init`, the scaffolder. Pass flags after `--`:
+`nix run github:Avunu/wordpress-nix` runs `wordpress-init`, the scaffolder. Pass flags after `--`:
 
 ```bash
-nix run github:Avunu/wordpress -- --migrate --dry-run
+nix run github:Avunu/wordpress-nix -- --migrate --dry-run
 ```
 
 It never prompts when stdin or stdout is not a terminal, so scripted runs must pass what they need (`-y` to convert).

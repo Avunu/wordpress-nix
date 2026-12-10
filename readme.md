@@ -15,7 +15,7 @@ cron timer.
   [the NixOS module](reference/nixos-module.md).
 - **The dev shell.** The same flake module's devenv shell: the platform's PHP
   and FrankenPHP over the checkout, MariaDB, Mailpit, `wp restore`.
-- **A new site.** `nix flake init -t github:Avunu/wordpress` lays down
+- **A new site.** `nix flake init -t github:Avunu/wordpress-nix` lays down
   `templates/bedrock-site`; then `composer update && nix run .#relock`.
 
 ## Features
@@ -52,7 +52,7 @@ modules/nixos.nix               # services.wordpress-nix
 modules/site.nix                # wordpress-nix.site: a site flake's packages, apps, checks
 modules/devenv.nix              # a site flake's dev shell
 mu-plugins/                     # injected into every build
-templates/bedrock-site/         # nix flake init -t github:Avunu/wordpress
+templates/bedrock-site/         # nix flake init -t github:Avunu/wordpress-nix
 tests/                          # the build, the template, the module (VM), logging
 tools/                          # audit-mysql-dump, restore-core-keys, verify-wp-checksums
 ```

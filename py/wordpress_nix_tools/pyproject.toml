@@ -2,7 +2,7 @@
 # console script `wordpress-nix`. It serves wordpress-init (lib/init.nix runs
 # `python -m wordpress_nix_tools.wordpress_init`), the conversion commands, and the
 # no-Nix CI jobs, which install it with
-#   uv tool install "wordpress-nix-tools @ git+https://github.com/Avunu/wordpress@<rev>#subdirectory=py/wordpress_nix_tools"
+#   uv tool install "wordpress-nix-tools @ git+https://github.com/Avunu/wordpress-nix@<rev>#subdirectory=py/wordpress_nix_tools"
 # Stdlib plus standards-core: the conversion talks to SSH, rclone, git, composer and
 # nix as subprocesses, and to the Cloudflare and wordpress.org APIs with urllib. The
 # site standards (managed files, profiles) live under wordpress_nix_tools/standards/.
@@ -31,8 +31,8 @@ wordpress-nix = "wordpress_nix_tools.cli:main"
 # wordpress_nix_tools.wordpress_init` with the configuration it bakes, as frappe-init does.
 
 [project.urls]
-Documentation = "https://github.com/Avunu/wordpress/tree/main/docs"
-Source = "https://github.com/Avunu/wordpress/tree/main/py/wordpress_nix_tools"
+Documentation = "https://github.com/Avunu/wordpress-nix/tree/main/docs"
+Source = "https://github.com/Avunu/wordpress-nix/tree/main/py/wordpress_nix_tools"
 
 [tool.flit.module]
 name = "wordpress_nix_tools"

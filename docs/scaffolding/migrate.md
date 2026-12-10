@@ -8,7 +8,7 @@ updated: 2026-11-21
 
 A conversion has two halves, as frappe-nix's does:
 
-- **The tree.** `nix run github:Avunu/wordpress -- --migrate` (`wordpress-init`) turns a *pulled copy* of a classic install into a stock Bedrock repository, in place. It is a reconciler: it probes, adds what is missing, moves what it replaces into `.wordpress-nix-backup/`, never deletes, and stages without committing. Running it again on the result is a no-op.
+- **The tree.** `nix run github:Avunu/wordpress-nix -- --migrate` (`wordpress-init`) turns a *pulled copy* of a classic install into a stock Bedrock repository, in place. It is a reconciler: it probes, adds what is missing, moves what it replaces into `.wordpress-nix-backup/`, never deletes, and stages without committing. Running it again on the result is a no-op.
 - **The data and the edge.** Idempotent `wordpress-nix` commands (see [the CLI reference](../reference/wordpress-nix-cli.md)) pull, audit, provision, import, verify and cut over. None keeps a state file: each probes what exists (Cloudflare, GitHub, the cluster) and only the records in `.wordpress-nix-backup/` stay local.
 
 ## Never write to the legacy server
@@ -34,8 +34,8 @@ wordpress-nix legacy pull legacy@host --path /var/www/site --into ~/sites/site -
 wordpress-nix db audit ~/sites/site/.wordpress-nix-backup/dump.sql \
   --survey ~/sites/site/.wordpress-nix-backup/survey.json --strip --out ~/sites/site/.wordpress-nix-backup/import.sql
 cd ~/sites/site
-nix run github:Avunu/wordpress -- --migrate --dry-run     # read the plan
-nix run github:Avunu/wordpress -- --migrate -y --commit   # convert, relock, commit
+nix run github:Avunu/wordpress-nix -- --migrate --dry-run     # read the plan
+nix run github:Avunu/wordpress-nix -- --migrate -y --commit   # convert, relock, commit
 wordpress-nix repo adopt site                             # a fresh repository, or a pull request (D6)
 wordpress-nix repo apply Avunu/site-site
 

@@ -4,7 +4,7 @@
 #                  (its lib.standards.package), with the repository's data/ copied
 #                  into it; its pytest suite is the check phase, with the files it
 #                  reads from the repository under $WORDPRESS_NIX_REPO.
-#   wordpress-init `nix run github:Avunu/wordpress`: the scaffolder, run as
+#   wordpress-init `nix run github:Avunu/wordpress-nix`: the scaffolder, run as
 #                  `python -I -m wordpress_nix_tools.wordpress_init` with the store
 #                  paths it reads in WORDPRESS_NIX_CLI_CONFIG, as frappe-init is.
 #   wordpress-nix  the conversion and standards commands, with ssh, rsync,

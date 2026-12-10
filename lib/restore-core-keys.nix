@@ -5,7 +5,7 @@
 # site's web/wp when run from its root. Without either, it falls back to the
 # schema of nixpkgs' WordPress, baked in at build time.
 #
-#   nix run github:Avunu/wordpress#restore-core-keys -- dump.sql fixed.sql
+#   nix run github:Avunu/wordpress-nix#restore-core-keys -- dump.sql fixed.sql
 #   restore-core-keys --core result/web/wp dump.sql fixed.sql
 {
   pkgs,

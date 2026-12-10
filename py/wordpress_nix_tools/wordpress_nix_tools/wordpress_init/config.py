@@ -32,7 +32,7 @@ def load() -> InitConfig:
         root = _repo_root()
         template = root / "templates" / "bedrock-site"
         if not template.is_dir():
-            raise ConfigError("no WORDPRESS_NIX_CLI_CONFIG; run wordpress-init as `nix run github:Avunu/wordpress`")
+            raise ConfigError("no WORDPRESS_NIX_CLI_CONFIG; run wordpress-init as `nix run github:Avunu/wordpress-nix`")
         return InitConfig(template=str(template), data=str(data.data_dir()))
     try:
         raw = json.loads(Path(path).read_text())
