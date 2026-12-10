@@ -94,7 +94,7 @@
         mkBedrockSite = import ./lib/mk-bedrock-site.nix;
       };
 
-      # `nix flake init -t github:Avunu/wordpress` scaffolds a v3 site: stock
+      # `nix flake init -t github:Avunu/wordpress-nix` scaffolds a v3 site: stock
       # Bedrock (held to the `bedrock` input by the bedrock-template check),
       # the composer.json delta, a thin flake on wordpress-nix.site, and the
       # managed Dependabot file. Then `composer update && nix run .#relock`.
@@ -151,7 +151,7 @@
               };
             in
             {
-              # `nix run github:Avunu/wordpress`: the scaffolder (docs/reference/scaffolder.md).
+              # `nix run github:Avunu/wordpress-nix`: the scaffolder (docs/reference/scaffolder.md).
               default = tools.wordpressInit;
               wordpress-init = tools.wordpressInit;
               # The conversion commands and the site CI steps (docs/reference/wordpress-nix-cli.md).

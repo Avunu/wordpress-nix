@@ -182,7 +182,7 @@ holds no licensed code, and uses a private Cachix cache through
 template's output:
 
 ```sh
-nix flake new -t github:Avunu/wordpress site-fixture && cd site-fixture
+nix flake new -t github:Avunu/wordpress-nix site-fixture && cd site-fixture
 sed -i 's/name = "changeme";/name = "fixture";/' flake.nix
 git init -b main && git remote add origin git@github.com:Avunu/site-fixture.git
 git add -A && nix flake lock

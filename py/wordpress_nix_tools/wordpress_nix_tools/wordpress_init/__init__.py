@@ -1,4 +1,4 @@
-"""``wordpress-init``: the scaffolder behind ``nix run github:Avunu/wordpress``.
+"""``wordpress-init``: the scaffolder behind ``nix run github:Avunu/wordpress-nix``.
 
 It writes a new Bedrock site, converts a pulled classic WordPress install (or a v2
 wordpress-nix site) in place, reconciles a site that already is one, and hands

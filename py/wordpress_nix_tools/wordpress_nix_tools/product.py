@@ -52,13 +52,13 @@ from standards_core.scaffold.context import Checkout, default_load_checkout
 from wordpress_nix_tools import __version__, lockcheck, verdict
 
 DATA = Path(__file__).resolve().parent / "standards"
-DOCS = "https://github.com/Avunu/wordpress/tree/main/docs"
+DOCS = "https://github.com/Avunu/wordpress-nix/tree/main/docs"
 CONFIG = "wordpress-nix.toml"
 
 OPT_IN_HINT = (
     "this site repository has not opted in to wordpress-nix's standards: add a"
     ' [tool.wordpress-nix] table (schema = 1, profile = "deployment") to'
-    f" {CONFIG}, or run `nix run github:Avunu/wordpress -- --sync --standards deployment`"
+    f" {CONFIG}, or run `nix run github:Avunu/wordpress-nix -- --sync --standards deployment`"
 )
 
 MODULES = (
@@ -212,7 +212,7 @@ PRODUCT = Product(
     ),
     engine=Engine(
         flake_input="wordpress-nix",
-        repo="Avunu/wordpress",
+        repo="Avunu/wordpress-nix",
         release_branch="main",
         url_key="dev-shell.wordpress-nix-url",
         install_spec=(
@@ -284,5 +284,5 @@ PRODUCT = Product(
     header_kinds=MappingProxyType({"md": HeaderKind("<!--", "-->")}),
     json_style=JsonStyle(indent="  ", tab_width=2, width=80, trailing_commas="none"),
     fixtures=FIXTURES,
-    self_repo="Avunu/wordpress",
+    self_repo="Avunu/wordpress-nix",
 )

@@ -24,12 +24,12 @@ cron timer.
   [the NixOS module](reference/nixos-module.md).
 - **The dev shell.** The same flake module's devenv shell: the platform's PHP
   and FrankenPHP over the checkout, MariaDB, Mailpit, `wp restore`.
-- **A new site.** `nix flake init -t github:Avunu/wordpress` lays down
+- **A new site.** `nix flake init -t github:Avunu/wordpress-nix` lays down
   `templates/bedrock-site`; then `composer update && nix run .#relock`. Or
-  `nix run github:Avunu/wordpress` ([the scaffolder](reference/scaffolder.md)).
+  `nix run github:Avunu/wordpress-nix` ([the scaffolder](reference/scaffolder.md)).
   See [Getting started](getting-started.md).
 - **A legacy site.** `wordpress-nix legacy pull`, then
-  `nix run github:Avunu/wordpress -- --migrate` on the pulled copy, then the
+  `nix run github:Avunu/wordpress-nix -- --migrate` on the pulled copy, then the
   data and edge commands: see [Convert a legacy WordPress site](scaffolding/migrate.md)
   and [the CLI](reference/wordpress-nix-cli.md).
 - **Site CI and updates.** `wordpress-nix` (py/wordpress_nix_tools, on
@@ -73,7 +73,7 @@ modules/site.nix                # wordpress-nix.site: a site flake's packages, a
 modules/devenv.nix              # a site flake's dev shell
 mu-plugins/                     # injected into every build
 lib/site-smoke.nix              # a site's checks.smoke (ci / smoke)
-templates/bedrock-site/         # nix flake init -t github:Avunu/wordpress
+templates/bedrock-site/         # nix flake init -t github:Avunu/wordpress-nix
 lib/tools.nix                   # wordpress-init and wordpress-nix (py/wordpress_nix_tools)
 py/wordpress_nix_tools/         # the scaffolder, the conversion commands, the site standards
 data/                           # presets, drop list, runtime writers, premium slugs, ...

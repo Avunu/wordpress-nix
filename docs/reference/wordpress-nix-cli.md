@@ -6,7 +6,7 @@ tags: [reference, cli, conversion, cloudflare, ci]
 updated: 2026-11-21
 ---
 
-`wordpress-nix` is one umbrella (`nix run github:Avunu/wordpress#wordpress-nix -- …`). It carries standards-core's commands with wordpress-nix's product (`ci`, `repo apply|doctor|audit|rollout|targets`, `sync`, `policy`, `profile`, `config`) and the conversion commands below. Nothing writes to a legacy host; nothing keeps a state file (every step probes Cloudflare, GitHub or the cluster). The only local records are `.wordpress-nix-backup/{survey.json, provenance.json, inventory.json, cutover-<slug>.json}`.
+`wordpress-nix` is one umbrella (`nix run github:Avunu/wordpress-nix#wordpress-nix -- …`). It carries standards-core's commands with wordpress-nix's product (`ci`, `repo apply|doctor|audit|rollout|targets`, `sync`, `policy`, `profile`, `config`) and the conversion commands below. Nothing writes to a legacy host; nothing keeps a state file (every step probes Cloudflare, GitHub or the cluster). The only local records are `.wordpress-nix-backup/{survey.json, provenance.json, inventory.json, cutover-<slug>.json}`.
 
 Exit codes are standards-core's: **0** ok; **1** a refusal or a failed gate; **2** a bad argument; **3** a GitHub, git, SSH or API error.
 

@@ -38,7 +38,7 @@ def test_product_wiring():
 
 
 def decide(eco, update="", group="", names=""):
-    return core_verdict.decide(PRODUCT, eco, update, group, names, engine_repo="Avunu/wordpress")
+    return core_verdict.decide(PRODUCT, eco, update, group, names, engine_repo="Avunu/wordpress-nix")
 
 
 def test_decision_table():
@@ -51,7 +51,7 @@ def test_decision_table():
     ):
         assert decide("composer", update, group, names) == "relock", (update, group, names)
     assert (
-        decide("github_actions", "version-update:semver-minor", "", "Avunu/wordpress/.github/workflows/site-ci.yml")
+        decide("github_actions", "version-update:semver-minor", "", "Avunu/wordpress-nix/.github/workflows/site-ci.yml")
         == "close"
     )
     assert decide("github_actions", "version-update:semver-minor", "", "actions/checkout") == "auto"

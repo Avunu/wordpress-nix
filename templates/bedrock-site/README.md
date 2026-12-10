@@ -1,6 +1,6 @@
 # changeme
 
-A WordPress site on [wordpress-nix](https://github.com/Avunu/wordpress): stock
+A WordPress site on [wordpress-nix](https://github.com/Avunu/wordpress-nix): stock
 [Roots Bedrock](https://roots.io/bedrock/), built by Nix from `composer.lock`
 and served read-only.
 
