@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.3](https://github.com/Avunu/wordpress-nix/compare/v3.0.2...v3.0.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* a conversion's site facts survive `wordpress-nix sync` ([#111](https://github.com/Avunu/wordpress-nix/issues/111)) ([5e27074](https://github.com/Avunu/wordpress-nix/commit/5e27074250b04f37576767f7dbe5f0c3669e861c))
+
 ## [3.0.2](https://github.com/Avunu/wordpress-nix/compare/v3.0.1...v3.0.2) (2026-12-10)
 
 

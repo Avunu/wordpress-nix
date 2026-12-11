@@ -12,7 +12,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "wordpress-nix-tools"
-version = "3.0.2"
+version = "3.0.3"
 description = "wordpress-nix's conversion and standards tools: wordpress-init, the wordpress-nix CLI and the site CI steps"
 readme = "README.md"
 requires-python = ">=3.11"
