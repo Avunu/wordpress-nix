@@ -308,7 +308,7 @@
         "type": "github"
       }
     },
-    "python-devops-nix": {
+    "devops-nix": {
       "inputs": {
         "flake-parts": [
           "flake-parts"
@@ -321,14 +321,14 @@
         "lastModified": 1796243891,
         "narHash": "sha256-w0yuV6SL8/UIITakW6GdzMThMIUucivRv9pWC4arZf4=",
         "owner": "Avunu",
-        "repo": "python-devops-nix",
+        "repo": "devops-nix",
         "rev": "48526492da9f629e286a1119100734cfe40c4fed",
         "type": "github"
       },
       "original": {
         "owner": "Avunu",
         "ref": "release",
-        "repo": "python-devops-nix",
+        "repo": "devops-nix",
         "type": "github"
       }
     },
@@ -339,7 +339,7 @@
         "flake-parts": "flake-parts_2",
         "flake-utils": "flake-utils",
         "nixpkgs": "nixpkgs_2",
-        "python-devops-nix": "python-devops-nix"
+        "devops-nix": "devops-nix"
       }
     },
     "rust-overlay": {

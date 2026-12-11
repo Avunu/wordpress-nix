@@ -16,7 +16,7 @@ updates:
       github-actions:
         patterns: ["*"]
 
-  # Nix flake inputs: nixpkgs, flake-parts, devenv, python-devops-nix and the
+  # Nix flake inputs: nixpkgs, flake-parts, devenv, devops-nix and the
   # Bedrock tag (the bedrock-template check holds the template to it).
   # Dependabot reads flake.lock directly (schema v7).
   - package-ecosystem: nix

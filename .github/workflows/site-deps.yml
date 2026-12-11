@@ -2,7 +2,7 @@ name: site-deps
 
 # Dependency pull requests of a site repository (docs/production/site-ci.md; moonshot v3
 # §4.4, §6.3, §6.4), reusable: the Composer lane of frappe-nix's app-deps.yml, on
-# python-devops-nix's standards-core steps.
+# devops-nix's standards-core steps.
 #
 #   disarm          every new head of a Dependabot Composer PR starts with auto-merge off,
 #                   until the relock and the verdict say otherwise (GITHUB_TOKEN only)
@@ -40,7 +40,7 @@ name: site-deps
 # Every job that can hold the App's key (relock-push, auto-merge, update-branches) runs on
 # ubuntu-latest whatever `runs-on` says, runs none of the PR's code, and installs
 # wordpress-nix-tools only from wordpress-nix-repo, at the revision the integration
-# branch's flake.lock pins, hash-locked (python-devops-nix's standards-install,
+# branch's flake.lock pins, hash-locked (devops-nix's standards-install,
 # `hardened`). Every `gh pr merge --auto` names the head it was decided on
 # (--match-head-commit). Since GitHub keeps auto-merge on across a push, a Composer PR's
 # new head starts with it off (disarm), and a head no job decided is held (hold).
@@ -320,8 +320,8 @@ jobs:
       # wordpress-nix-tools from wordpress-nix-repo alone, at the full revision the
       # integration branch's flake.lock pins (never the PR's), every dependency from that
       # revision's py/wordpress_nix_tools/uv.lock by hash, standards-core from
-      # Avunu/python-devops-nix at the revision that lock names. Before the App's token.
-      - uses: Avunu/python-devops-nix/.github/actions/standards-install@754afc9a2f4746900f0aa02afa96927a46fd6d5c # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
+      # Avunu/devops-nix at the revision that lock names. Before the App's token.
+      - uses: Avunu/devops-nix/.github/actions/standards-install@754afc9a2f4746900f0aa02afa96927a46fd6d5c # devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
         with:
           cli: wordpress-nix
           engine-input: wordpress-nix
@@ -331,7 +331,7 @@ jobs:
           hardened: "true"
           source: ${{ inputs.wordpress-nix-repo }}
           project: py/wordpress_nix_tools
-          git-sources: Avunu/python-devops-nix
+          git-sources: Avunu/devops-nix
           override: ${{ inputs.wordpress-nix-override && format('{0}/py/wordpress_nix_tools', inputs.wordpress-nix-override) || '' }}
           working-directory: .base
 
@@ -493,7 +493,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: Avunu/python-devops-nix/.github/actions/standards-install@754afc9a2f4746900f0aa02afa96927a46fd6d5c # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
+      - uses: Avunu/devops-nix/.github/actions/standards-install@754afc9a2f4746900f0aa02afa96927a46fd6d5c # devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
         with:
           cli: wordpress-nix
           engine-input: wordpress-nix
@@ -503,7 +503,7 @@ jobs:
           hardened: "true"
           source: ${{ inputs.wordpress-nix-repo }}
           project: py/wordpress_nix_tools
-          git-sources: Avunu/python-devops-nix
+          git-sources: Avunu/devops-nix
           override: ${{ inputs.wordpress-nix-override && format('{0}/py/wordpress_nix_tools', inputs.wordpress-nix-override) || '' }}
 
       - if: steps.meta.outputs.package-ecosystem == 'composer' && needs.relock-plan.outputs.empty == 'true'
@@ -657,7 +657,7 @@ jobs:
           persist-credentials: false
 
       # From the integration branch's flake.lock, never a PR's: this job holds a write token.
-      - uses: Avunu/python-devops-nix/.github/actions/standards-install@754afc9a2f4746900f0aa02afa96927a46fd6d5c # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
+      - uses: Avunu/devops-nix/.github/actions/standards-install@754afc9a2f4746900f0aa02afa96927a46fd6d5c # devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
         with:
           cli: wordpress-nix
           engine-input: wordpress-nix
@@ -690,7 +690,7 @@ jobs:
           ref: ${{ inputs.integration-branch }}
           persist-credentials: false
 
-      - uses: Avunu/python-devops-nix/.github/actions/standards-install@754afc9a2f4746900f0aa02afa96927a46fd6d5c # python-devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
+      - uses: Avunu/devops-nix/.github/actions/standards-install@754afc9a2f4746900f0aa02afa96927a46fd6d5c # devops-nix 7391ef964c14e16e6dc29d77bb905274bb4e5774
         with:
           cli: wordpress-nix
           engine-input: wordpress-nix
@@ -700,7 +700,7 @@ jobs:
           hardened: "true"
           source: ${{ inputs.wordpress-nix-repo }}
           project: py/wordpress_nix_tools
-          git-sources: Avunu/python-devops-nix
+          git-sources: Avunu/devops-nix
           override: ${{ inputs.wordpress-nix-override && format('{0}/py/wordpress_nix_tools', inputs.wordpress-nix-override) || '' }}
 
       # The App's token when the caller passes one: the update it makes is a push that starts

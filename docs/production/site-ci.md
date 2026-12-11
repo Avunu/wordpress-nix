@@ -37,7 +37,7 @@ home-url = "https://example.org"
 ```
 
 `deployment@1.0` is wordpress-nix's built-in profile for a site, a deployment
-project in python-devops-nix's terms: everything `recommended` has except a
+project in devops-nix's terms: everything `recommended` has except a
 release flow. Its files:
 
 | File | Module | What |
