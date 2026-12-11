@@ -222,6 +222,7 @@ PRODUCT = Product(
         caller_stem="site-*",
         init_app="wordpress-init",
         tool_python="3.13",
+        base_input="devops-nix",
     ),
     pins=Pins(
         dir=".wordpress-nix/pins",
