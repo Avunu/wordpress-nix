@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.0](https://github.com/Avunu/wordpress-nix/compare/v3.0.3...v3.1.0) (2026-12-11)
+
+
+### Features
+
+* merge-on-green for sites no required checks can protect; Wordfence optional ([#114](https://github.com/Avunu/wordpress-nix/issues/114)) ([56712d7](https://github.com/Avunu/wordpress-nix/commit/56712d7076e9d1dee6c659a60e0b5bbab76f288a))
+
 ## [3.0.3](https://github.com/Avunu/wordpress-nix/compare/v3.0.2...v3.0.3) (2026-12-11)
 
 
