@@ -308,7 +308,7 @@
         "type": "github"
       }
     },
-    "python-devops-nix": {
+    "devops-nix": {
       "inputs": {
         "flake-parts": [
           "flake-parts"
@@ -328,7 +328,7 @@
       "original": {
         "owner": "Avunu",
         "ref": "release",
-        "repo": "python-devops-nix",
+        "repo": "devops-nix",
         "type": "github"
       }
     },
@@ -339,7 +339,7 @@
         "flake-parts": "flake-parts_2",
         "flake-utils": "flake-utils",
         "nixpkgs": "nixpkgs_2",
-        "python-devops-nix": "python-devops-nix"
+        "devops-nix": "devops-nix"
       }
     },
     "rust-overlay": {
