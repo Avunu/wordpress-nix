@@ -44,6 +44,7 @@ release flow. Its files:
 |---|---|---|
 | `.github/dependabot.yml` | dependabot | Composer daily (a time between 02:00 and 05:59 hashed from the slug), grouped `wordpress-core`, `wp-plugins`, `avunu`, `php-libs`; cooldown 7 days, 1 for patches, none for core; github-actions weekly, ignoring wordpress-nix's own workflows |
 | `.github/workflows/{ci,deps,audit}.yml` | ci | the callers above |
+| `.github/workflows/merge.yml` | ci | only with `dependabot.merge-on-green`: calls `site-merge.yml` when `ci` or `deps` completes (below) |
 | `.github/wordpress-nix.json` | site | the site's facts (`slug`, `woocommerce`, `homeUrl`, `dropPlugins`, `localUploadPrefixes`), which the workflows, the decision table and the data commands read without Python |
 | `.editorconfig` | editorconfig | 4 spaces for PHP, 2 for the rest |
 | `.pre-commit-config.yaml` | lint | no dumps, `auth.json` or `.env` in git; `php -l`; committed's message check |
@@ -54,13 +55,40 @@ release flow. Its files:
 with no required approval (Dependabot's pull requests must merge with no person
 in the loop), squash merges only.
 
+### merge-on-green: a private repository on GitHub Free
+
+GitHub Free has no rulesets on private repositories, so nothing can make `main`
+require the gates, and GitHub's auto-merge would merge a pull request before its
+CI ran. Such a site turns GitHub's auto-merge off (`repo apply --settings-only`)
+and sets:
+
+```toml
+[tool.wordpress-nix.dependabot]
+auto-merge = true
+merge-on-green = true
+
+[tool.wordpress-nix.ci]
+github-app = { app-id = "AVUNU_CI_APP_ID", private-key = "AVUNU_CI_PRIVATE_KEY" }
+```
+
+Then a verdict that would enable auto-merge labels the PR `merge-on-green`
+instead; `disarm` removes the label from every new head of a Dependabot PR, and
+`hold` removes it with the `needs-review` label. `merge.yml` runs
+`site-merge.yml` whenever `ci` or `deps` completes on a pull request. It merges,
+with the App's token and pinned to the head (`PUT /pulls/N/merge` with `sha`),
+only an open `dependabot[bot]` PR onto `main`, labelled `merge-on-green`, whose
+head is the commit the run completed on, once `ci / flake`, `ci / smoke` and
+`ci / audit` succeeded there, no check run on that head is still running (`deps`'
+own among them, so the label is that head's verdict), none failed, and no commit
+status is failing. Without the App nothing is merged; the PR waits for a person.
+
 ## The gates (`site-ci.yml`)
 
 | Check | Runner | What |
 |---|---|---|
 | `ci / flake` | `[self-hosted, nixos]` | every check of the site flake but `smoke`: `composer-validate`, `vendor-hash`, `build` and any the site adds; no tracked `*.sql`, `auth.json` or `.env`. On a push to `main`, the vendor tree is uploaded to the cache |
 | `ci / smoke` | `[self-hosted, linux, x64, kvm]` | `checks.smoke`: the package in a NixOS VM with MariaDB; `wp core install`, every plugin activated, the theme, `/`, `/wp/wp-login.php`, `/wp-json/`; a read-only code tree; PHP under uploads refused; no PHP warning or permission error |
-| `ci / audit` | `[self-hosted, nixos]`, networked steps | `composer audit --locked --no-dev`; `nix run .#verify-wp-checksums`; `nix run .#wordpress-nix -- audit --base-rev <merge-base>` (Wordfence: only what the change introduces fails) |
+| `ci / audit` | `[self-hosted, nixos]`, networked steps | `composer audit --locked --no-dev`; `nix run .#verify-wp-checksums`; when `WORDFENCE_API_KEY` is set, `nix run .#wordpress-nix -- audit --base-rev <merge-base>` (Wordfence: only what the change introduces fails; without the key, a warning) |
 | `ci / premium-diff` | `[self-hosted, nixos]` | advisory: warnings on `eval`, `base64_decode`, `gzinflate`, `create_function`, `assert($…)`, outbound PHP URLs and long opaque strings that a change adds to committed code |
 
 A pull request from a fork runs on `ubuntu-latest`.
@@ -85,7 +113,8 @@ A pull request from a fork runs on `ubuntu-latest`.
    the verdict is `relock`. Otherwise the PR is labelled `needs-review` with
    auto-merge off.
 4. CI runs on the new head (an App's push starts it): flake, smoke, audit.
-5. GitHub merges it once the required checks pass. The merge, made by the App,
+5. GitHub merges it once the required checks pass (under merge-on-green,
+   `site-merge.yml` does). The merge, made by the App,
    pushes to `main`, whose `ci / flake` uploads the vendor tree to the cache.
 6. The cluster's Worker dispatches `flake-update.yml` in cluster-ovh-01 (see
    [Releases and the cluster](releases.md)).
@@ -149,7 +178,7 @@ operator's: `composer update wp-plugin/<x>` and `nix run .#relock` on a
 
 | Job | When | What |
 |---|---|---|
-| `vulnerabilities` | daily | `wordpress-nix audit`; one issue, *Vulnerable packages* (label `security`), updated while there are findings, closed when there are none |
+| `vulnerabilities` | daily, when `WORDFENCE_API_KEY` is set | `wordpress-nix audit`; one issue, *Vulnerable packages* (label `security`), updated while there are findings, closed when there are none |
 | `vendor-rebuild` | weekly | `nix build --rebuild .#vendor`; a mismatch under an unchanged lock opens *Vendor hash drift* (`security`). Never relock it: a registry served different bytes for a locked version |
 | `cluster-compat` | daily, not required | the site built with the wordpress-nix and nixpkgs cluster-ovh-01 pins (`--override-input`), read from its `flake.lock` with the App's token on a hosted runner |
 
@@ -163,10 +192,10 @@ Dependabot secrets, a run on an App-pushed head only Actions secrets.
 
 | Name | Kind | Used by |
 |---|---|---|
-| `APP_ID`, `APP_PRIVATE_KEY` | secret (Actions + Dependabot) | relock-push, auto-merge, update-branches; site-audit's cluster read |
+| `APP_ID`, `APP_PRIVATE_KEY` (or the names `ci.github-app` gives; the ID may be an Actions variable) | secret (Actions + Dependabot) | relock-push, auto-merge, update-branches, site-merge; site-audit's cluster read |
 | `WORDPRESS_NIX_CACHE_READ_TOKEN` | secret (Actions + Dependabot) | every nix job |
 | `WORDPRESS_NIX_CACHE_TOKEN` | secret (Actions only) | `ci / flake` on a push to `main` |
-| `WORDFENCE_API_KEY` | secret (Actions + Dependabot) | `ci / audit`, `vulnerabilities` (as `wordpress-nix audit`'s `WORDPRESS_NIX_WORDFENCE_KEY`) |
+| `WORDFENCE_API_KEY` | secret (Actions + Dependabot), optional | `ci / audit`, `vulnerabilities` (as `wordpress-nix audit`'s `WORDPRESS_NIX_WORDFENCE_KEY`) |
 | `WORDPRESS_NIX_CACHE` | variable | `cachix:<name>` before the cluster is live, then `attic:<endpoint>/<cache>` |
 
 Runners are nixos-dev-host's org runners: `[self-hosted, nixos]` for the

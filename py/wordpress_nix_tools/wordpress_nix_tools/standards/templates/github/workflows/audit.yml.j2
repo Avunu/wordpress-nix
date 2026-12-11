@@ -31,6 +31,6 @@ jobs:
       WORDFENCE_API_KEY: {% raw %}${{ secrets.WORDFENCE_API_KEY }}{% endraw %}
 
 {% if app %}
-      APP_ID: {{ "${{ secrets." ~ app["app-id"] ~ " }}" }}
+      APP_ID: {{ "${{ vars." ~ app["app-id"] ~ " || secrets." ~ app["app-id"] ~ " }}" }}
       APP_PRIVATE_KEY: {{ "${{ secrets." ~ app["private-key"] ~ " }}" }}
 {% endif %}

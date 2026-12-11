@@ -4,7 +4,8 @@ name: site-audit
 # §4.7, §4.14), reusable. The site's audit.yml calls it on two schedules, which it passes
 # back as daily-cron and weekly-cron; a dispatch runs every job.
 #
-#   vulnerabilities  (daily) `wordpress-nix audit` (Wordfence Intelligence) over
+#   vulnerabilities  (daily; skipped without WORDFENCE_API_KEY) `wordpress-nix audit`
+#                    (Wordfence Intelligence) over
 #                    composer.lock and the committed plugins and themes; one issue,
 #                    "Vulnerable packages" (labelled security), opened or updated while
 #                    there are findings and closed when there are none. The fix is an
@@ -100,8 +101,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$WORDPRESS_NIX_WORDFENCE_KEY" ]; then
-            echo "::error::WORDFENCE_API_KEY is not set"
-            exit 1
+            # Optional: no key, no feed to check against; the issue is left as it is.
+            echo "::warning::WORDFENCE_API_KEY is not set: the Wordfence audit is skipped"
+            exit 0
           fi
           status=0
           nix run .#wordpress-nix -- audit --markdown "$RUNNER_TEMP/audit.md" || status=$?
@@ -113,6 +115,7 @@ jobs:
           cat "$RUNNER_TEMP/audit.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Open, update or close the "Vulnerable packages" issue
+        if: steps.audit.outputs.found != ''
         env:
           GH_TOKEN: ${{ github.token }}
           FOUND: ${{ steps.audit.outputs.found }}

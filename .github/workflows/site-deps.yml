@@ -31,6 +31,12 @@ name: site-deps
 # push to main runs site-ci, which uploads the vendor tree with the cache's write token.
 # Without one, GITHUB_TOKEN, and CI is dispatched.
 #
+# merge-on-green (dependabot.merge-on-green): where no required checks can protect the
+# integration branch (a private repository on GitHub Free), GitHub's auto-merge would merge
+# before CI. Instead a verdict that would enable it labels the PR merge-on-green, every new
+# head of a Dependabot PR loses the label (disarm), and site-merge.yml, run when ci or deps
+# completes, merges a labelled PR with the App's token once every check on its head passed.
+#
 # Every job that can hold the App's key (relock-push, auto-merge, update-branches) runs on
 # ubuntu-latest whatever `runs-on` says, runs none of the PR's code, and installs
 # wordpress-nix-tools only from wordpress-nix-repo, at the revision the integration
@@ -60,6 +66,12 @@ on:
         description: 'dependabot.auto-merge-policy: "decision-table", or "all"'
         type: string
         default: decision-table
+      merge-on-green:
+        description: >-
+          dependabot.merge-on-green: label what the table approves merge-on-green, for
+          site-merge.yml, instead of enabling GitHub's auto-merge
+        type: boolean
+        default: false
       update-branches:
         description: dependabot.update-branches
         type: boolean
@@ -107,9 +119,11 @@ jobs:
   # earlier head's run enabled across Dependabot's push of a new head (a group refreshed in
   # place): it checks --match-head-commit when auto-merge is enabled, not when it merges.
   # So every new head starts with auto-merge off, until relock-push or auto-merge enables it
-  # again for that head. GITHUB_TOKEN only, nothing checked out or run.
+  # again for that head. Under merge-on-green every Dependabot PR's new head loses the
+  # merge-on-green label instead, until a verdict on that head labels it again.
+  # GITHUB_TOKEN only, nothing checked out or run.
   disarm:
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && startsWith(github.head_ref, 'dependabot/composer/') && inputs.auto-merge
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && (startsWith(github.head_ref, 'dependabot/composer/') || inputs.merge-on-green) && inputs.auto-merge
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -120,8 +134,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          MERGE_ON_GREEN: ${{ inputs.merge-on-green }}
         run: |
           set -euo pipefail
+          if [ "$MERGE_ON_GREEN" = true ]; then
+            if gh pr view "$PR_URL" --json labels --jq '.labels[].name' | grep -qx merge-on-green; then
+              gh pr edit "$PR_URL" --remove-label merge-on-green
+              echo "::notice::merge-on-green removed from $PR_URL until a verdict on this head"
+            fi
+            exit 0
+          fi
           if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" != true ]; then
             echo "auto-merge is not enabled on $PR_URL"
             exit 0
@@ -410,7 +432,7 @@ jobs:
 
       # Only the commit this job pushed (--head-sha), and only where the gates protect the
       # integration branch: else the PR is labelled needs-review.
-      - if: inputs.auto-merge && steps.locks.outputs.decision == 'ok' && (steps.verdict.outputs.verdict == 'relock' || steps.verdict.outputs.verdict == 'auto')
+      - if: inputs.auto-merge && !inputs.merge-on-green && steps.locks.outputs.decision == 'ok' && (steps.verdict.outputs.verdict == 'relock' || steps.verdict.outputs.verdict == 'auto')
         name: Auto-merge, where required checks protect the integration branch
         working-directory: .base
         env:
@@ -421,9 +443,24 @@ jobs:
           SHA: ${{ steps.push.outputs.sha }}
         run: wordpress-nix ci enable-automerge --pr-url "$PR_URL" --integration "$INTEGRATION" --merge-method "$METHOD" --head-sha "$SHA"
 
+      # merge-on-green: the label, for site-merge.yml, which merges only once every check on
+      # the PR's head (this push's, and its own deps run's) has passed.
+      - if: inputs.auto-merge && inputs.merge-on-green && steps.locks.outputs.decision == 'ok' && (steps.verdict.outputs.verdict == 'relock' || steps.verdict.outputs.verdict == 'auto')
+        name: Label merge-on-green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          set -euo pipefail
+          gh label create merge-on-green --repo "$GITHUB_REPOSITORY" --color 0e8a16 \
+            --description "Merged by the GitHub App once every check on its head passed" --force
+          gh pr edit "$PR_URL" --add-label merge-on-green
+          echo "::notice::$PR_URL is labelled merge-on-green"
+
   auto-merge:
-    needs: relock-plan
-    if: always() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && inputs.auto-merge && (needs.relock-plan.result == 'success' || needs.relock-plan.result == 'skipped')
+    # After disarm: a label it removes from this head is not removed after the verdict.
+    needs: [disarm, relock-plan]
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && inputs.auto-merge && (needs.disarm.result == 'success' || needs.disarm.result == 'skipped') && (needs.relock-plan.result == 'success' || needs.relock-plan.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -530,6 +567,7 @@ jobs:
           VERDICT: ${{ steps.verdict.outputs.verdict }}
           RELOCK_EMPTY: ${{ needs.relock-plan.outputs.empty }}
           LOCKS: ${{ steps.locks.outputs.decision }}
+          MERGE_ON_GREEN: ${{ inputs.merge-on-green }}
         run: |
           set -euo pipefail
           args=(--pr-url "$PR_URL" --integration "$INTEGRATION" --merge-method "$METHOD" --head-sha "$HEAD_SHA")
@@ -551,6 +589,16 @@ jobs:
             else
               args+=(--relock patch)
             fi
+          fi
+          # merge-on-green: what would enable auto-merge (auto, or a relock with nothing left
+          # to push) labels the PR instead; a relock patch waits for relock-push to label it.
+          if [ "$MERGE_ON_GREEN" = true ] && { [ "$verdict" = auto ] || { [ "$verdict" = relock ] && [ "$RELOCK_EMPTY" = true ]; }; }; then
+            gh label create merge-on-green --repo "$GITHUB_REPOSITORY" --color 0e8a16 \
+              --description "Merged by the GitHub App once every check on its head passed" --force
+            gh pr edit "$PR_URL" --add-label merge-on-green
+            echo "::notice::$PR_URL is labelled merge-on-green"
+            echo "result=merge-on-green" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           wordpress-nix ci automerge --verdict "$verdict" "${args[@]}"
 
@@ -588,6 +636,9 @@ jobs:
           gh label create needs-review --repo "$GITHUB_REPOSITORY" --color d93f0b \
             --description "A dependency update the decision table leaves to a person" --force
           gh pr edit "$PR_URL" --add-label needs-review
+          if gh pr view "$PR_URL" --json labels --jq '.labels[].name' | grep -qx merge-on-green; then
+            gh pr edit "$PR_URL" --remove-label merge-on-green
+          fi
           echo "::notice::no job reached a verdict on this head (a job above failed, or the relock was not pushed): auto-merge is off and a person reviews it"
 
   sweep:

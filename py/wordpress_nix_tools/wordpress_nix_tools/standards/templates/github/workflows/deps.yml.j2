@@ -33,6 +33,9 @@ jobs:
 {% if d["auto-merge-policy"] != "decision-table" %}
       auto-merge-policy: {{ d["auto-merge-policy"] }}
 {% endif %}
+{% if d["merge-on-green"] %}
+      merge-on-green: true
+{% endif %}
       update-branches: {{ "true" if d["update-branches"] else "false" }}
       merge-method: {{ cfg["repo-policy"]["merge-methods"][0] }}
       nix-cache: {{ "${{ vars." ~ cfg.ci["nix-cache-variable"] ~ " }}" }}
@@ -40,7 +43,8 @@ jobs:
       NIX_CACHE_READ_TOKEN: {% raw %}${{ secrets.WORDPRESS_NIX_CACHE_READ_TOKEN }}{% endraw %}
 
 {% if app %}
-      # Org Actions and Dependabot secrets both: a Dependabot run sees only the latter.
-      APP_ID: {{ "${{ secrets." ~ app["app-id"] ~ " }}" }}
+      # Org Actions and Dependabot secrets both: a Dependabot run sees only the latter. The
+      # App's ID may be an Actions variable instead (with a Dependabot secret of its name).
+      APP_ID: {{ "${{ vars." ~ app["app-id"] ~ " || secrets." ~ app["app-id"] ~ " }}" }}
       APP_PRIVATE_KEY: {{ "${{ secrets." ~ app["private-key"] ~ " }}" }}
 {% endif %}

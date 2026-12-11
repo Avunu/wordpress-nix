@@ -1,0 +1,158 @@
+name: site-merge
+
+# merge-on-green for a site repository (docs/production/site-ci.md), reusable: the site's
+# merge.yml calls it when its ci or deps workflow completes on a pull request.
+#
+# Where no required checks can protect the integration branch (a private repository on
+# GitHub Free has no rulesets), GitHub's auto-merge would merge a PR before its CI ran. So
+# site-deps.yml (merge-on-green) labels what the decision table approves merge-on-green
+# instead, and removes the label from every new head of a Dependabot PR (disarm); this
+# workflow merges a labelled PR, pinned to its head, once:
+#
+#   - the PR is open, from dependabot[bot], in this repository, onto the integration
+#     branch, labelled merge-on-green, and its head is the commit the run completed on;
+#   - every required check (ci / flake, ci / smoke, ci / audit) has a successful run on that
+#     head, no check run on it is still queued or in progress (deps' own, whose disarm and
+#     verdict decide the label, among them), none failed, and no commit status is failing.
+#
+# The merge uses the GitHub App's token (APP_ID, APP_PRIVATE_KEY: org Actions and
+# Dependabot secrets, since a run that follows Dependabot's sees only the latter), so it
+# is a push that starts the integration branch's CI; without the App nothing is merged.
+# The job holds the key only after the checks are read, runs on ubuntu-latest, checks
+# nothing out and runs none of the PR's code: `gh` and `jq` only.
+
+on:
+  workflow_call:
+    inputs:
+      integration-branch:
+        type: string
+        default: main
+      merge-method:
+        description: the first of repo-policy.merge-methods
+        type: string
+        default: squash
+      required-checks:
+        description: The checks that must pass on the head, as a JSON list of names
+        type: string
+        default: '["ci / flake", "ci / smoke", "ci / audit"]'
+    secrets:
+      APP_ID:
+        description: "The GitHub App's ID (or client ID), as an Actions and a Dependabot secret"
+        required: false
+      APP_PRIVATE_KEY:
+        description: "The GitHub App's private key (PEM), as an Actions and a Dependabot secret"
+        required: false
+
+permissions: {}
+
+jobs:
+  merge:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      checks: read # the check runs on the head
+      statuses: read # the commit statuses on the head
+      pull-requests: read # the PR, its labels
+      contents: read # the commit's PRs
+    steps:
+      - id: decide
+        name: Whether a merge-on-green PR's head has passed every check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          INTEGRATION: ${{ inputs.integration-branch }}
+          REQUIRED: ${{ inputs.required-checks }}
+        run: |
+          set -euo pipefail
+          number="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" --jq "
+            [.[] | select(.state == \"open\" and .head.sha == \"$SHA\"
+              and .head.repo.full_name == \"$GITHUB_REPOSITORY\"
+              and .base.ref == \"$INTEGRATION\"
+              and .user.login == \"dependabot[bot]\"
+              and ([.labels[].name] | index(\"merge-on-green\")))] | first | .number // empty")"
+          if [ -z "$number" ]; then
+            echo "no open merge-on-green Dependabot PR has $SHA as its head"
+            exit 0
+          fi
+          runs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
+            --jq '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv')"
+          printf '%s\n' "$runs"
+          pending="$(printf '%s\n' "$runs" | awk -F'\t' 'NF && $2 != "completed"' | wc -l)"
+          failed="$(printf '%s\n' "$runs" | awk -F'\t' 'NF && $2 == "completed" && $3 != "success" && $3 != "skipped" && $3 != "neutral"' | wc -l)"
+          missing=()
+          while IFS= read -r check; do
+            if ! printf '%s\n' "$runs" | awk -F'\t' -v c="$check" '$1 == c && $3 == "success"' | grep -q .; then
+              missing+=("$check")
+            fi
+          done < <(jq -r '.[]' <<< "$REQUIRED")
+          status="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" --jq '[.state, (.total_count | tostring)] | @tsv')"
+          if [ "$pending" -gt 0 ]; then
+            echo "PR #$number: $pending check run(s) on $SHA have not completed; the run that completes last decides"
+            exit 0
+          fi
+          if [ "$failed" -gt 0 ] || [ "${#missing[@]}" -gt 0 ]; then
+            echo "::notice::PR #$number is not merged: $failed failed check run(s); without a successful run: ${missing[*]:-none}"
+            exit 0
+          fi
+          if [ "$(cut -f2 <<< "$status")" != 0 ] && [ "$(cut -f1 <<< "$status")" != success ]; then
+            echo "::notice::PR #$number is not merged: the commit status on $SHA is $(cut -f1 <<< "$status")"
+            exit 0
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - id: app
+        if: steps.decide.outputs.number != ''
+        name: Whether the caller passes the GitHub App
+        env:
+          ENABLED: ${{ secrets.APP_ID != '' && secrets.APP_PRIVATE_KEY != '' }}
+          NUMBER: ${{ steps.decide.outputs.number }}
+        run: |
+          echo "enabled=$ENABLED" >> "$GITHUB_OUTPUT"
+          if [ "$ENABLED" != true ]; then
+            echo "::warning::merge-on-green needs the GitHub App (APP_ID, APP_PRIVATE_KEY): PR #$NUMBER is left to a person"
+          fi
+
+      # A merge that brings .github/workflows/ changes in (a github-actions bump) needs
+      # Workflows write: asked for first, and from an App without it, Contents and Pull
+      # requests only.
+      - if: steps.app.outputs.enabled == 'true'
+        id: app-token-workflows
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - if: steps.app.outputs.enabled == 'true' && steps.app-token-workflows.outcome != 'success'
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Pinned to the head the checks ran on: a head that moved since is refused (409).
+      - if: steps.app.outputs.enabled == 'true'
+        name: Merge, pinned to the head
+        env:
+          GH_TOKEN: ${{ steps.app-token-workflows.outputs.token || steps.app-token.outputs.token }}
+          NUMBER: ${{ steps.decide.outputs.number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          METHOD: ${{ inputs.merge-method }}
+        run: |
+          set -euo pipefail
+          if ! out="$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/merge" \
+              -f merge_method="$METHOD" -f sha="$SHA" 2>&1)"; then
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .merged)" = true ]; then
+              echo "PR #$NUMBER was already merged"
+              exit 0
+            fi
+            echo "::warning::PR #$NUMBER was not merged: $out"
+            exit 0
+          fi
+          echo "::notice::merged PR #$NUMBER at $SHA ($METHOD)"

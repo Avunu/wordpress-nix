@@ -12,8 +12,9 @@ name: site-ci
 #                      runner.
 #   ci / audit         (required) the networked audits, as job steps outside the sandbox:
 #                      `composer audit` (Packagist advisories), verify-wp-checksums (the
-#                      build against wordpress.org) and `wordpress-nix audit` (Wordfence),
-#                      which fails only on a vulnerability the change introduces.
+#                      build against wordpress.org) and, when WORDFENCE_API_KEY is set,
+#                      `wordpress-nix audit` (Wordfence), which fails only on a
+#                      vulnerability the change introduces.
 #   ci / premium-diff  (advisory) on a pull request, what the change adds to committed
 #                      plugin, theme and mu-plugin code that a person should read: eval,
 #                      base64_decode, gzinflate, create_function, assert() on a variable,
@@ -404,8 +405,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$WORDPRESS_NIX_WORDFENCE_KEY" ]; then
-            echo "::error::WORDFENCE_API_KEY is not set: store it as an Actions and a Dependabot secret and pass it to site-ci.yml"
-            exit 1
+            # Optional: without the key, composer audit and the checksums are the gate.
+            echo "::warning::WORDFENCE_API_KEY is not set: the Wordfence audit is skipped (composer audit and the wordpress.org checksums still gate)"
+            exit 0
           fi
           read -ra override <<< "$NIX_OVERRIDE"
           args=(audit --markdown "$RUNNER_TEMP/audit.md")
