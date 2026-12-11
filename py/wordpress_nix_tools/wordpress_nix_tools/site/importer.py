@@ -22,6 +22,7 @@ from pathlib import Path
 
 from wordpress_nix_tools.db import rewrite_urls
 from wordpress_nix_tools.site.node import Container, NodeError, find_node
+from wordpress_nix_tools.site.site_json import site_home
 
 UPLOADS = "/var/lib/wordpress/uploads"
 
@@ -87,7 +88,7 @@ def run_import(c: Container, args, site: dict, log=print) -> int:
         log(f"site import: the database carries executable objects (triggers, routines, events, views: {counts})")
         return 1
 
-    from_home = args.from_home or site.get("home") or ""
+    from_home = args.from_home or site_home(site) or ""
     if not from_home:
         log("site import: no legacy home (--from-home, or home in .github/wordpress-nix.json)")
         return 2
@@ -107,7 +108,7 @@ def run_import(c: Container, args, site: dict, log=print) -> int:
         c.wp(["option", "update", "woocommerce_file_download_method", "force"])
         log("woocommerce_file_download_method = force")
 
-    production = args.home.rstrip("/") == (site.get("home") or "").rstrip("/")
+    production = args.home.rstrip("/") == (site_home(site) or "").rstrip("/")
     rc, out, _ = c.wp(["user", "list", "--role__in=administrator,editor", "--field=ID"])
     ids = out.split()
     if ids:

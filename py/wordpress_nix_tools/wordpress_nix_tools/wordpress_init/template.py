@@ -53,6 +53,31 @@ def render_flake(text: str, st: Run) -> str:
     return re.sub(r" *# x-release-please-version", "", text)
 
 
+def drop_plugins(st: Run) -> list[str]:
+    """What `site import` deactivates: dropped plugins the database has active."""
+    return sorted({i.name for i in st.dropped if i.kind == "plugin" and i.active})
+
+
+def render_config(text: str, st: Run) -> str:
+    """wordpress-nix.toml's [site] table: the facts `wordpress-nix sync` renders into
+    .github/wordpress-nix.json. They live here, not only in that file, since sync owns
+    it whole and would otherwise put the template's back."""
+    if st.home:
+        text = re.sub(
+            r'^home-url = ".*"$', lambda _m: f"home-url = {json.dumps(st.home)}", text, count=1, flags=re.MULTILINE
+        )
+    drops = drop_plugins(st)
+    if drops and not re.search(r"^drop-plugins\s*=", text, flags=re.MULTILINE):
+        text = re.sub(
+            r'^(home-url = ".*")$',
+            lambda m: f"{m.group(1)}\ndrop-plugins = {json.dumps(drops)}",
+            text,
+            count=1,
+            flags=re.MULTILINE,
+        )
+    return text
+
+
 def render_template(st: Run) -> Path:
     """config.template rendered into a staging directory (once per run)."""
     if st.staging is not None:
@@ -68,6 +93,7 @@ def render_template(st: Run) -> Path:
     edits = {
         "flake.nix": lambda t: render_flake(t, st),
         "README.md": lambda t: t.replace("# changeme", f"# {st.name}", 1),
+        "wordpress-nix.toml": lambda t: render_config(t, st),
         ".github/dependabot.yml": lambda t: re.sub(
             r'time: "\d\d:\d\d"', f'time: "{dependabot_time(st.name)}"', t, count=1
         ),
@@ -116,7 +142,7 @@ def site_json(st: Run) -> dict:
         "productionOnlyPlugins": st.production_only,
         "developmentOnlyPlugins": st.development_only,
         # What `site import` deactivates: dropped plugins the database has active.
-        "dropPlugins": sorted({i.name for i in st.dropped if i.kind == "plugin" and i.active}),
+        "dropPlugins": drop_plugins(st),
     }
 
 

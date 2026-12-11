@@ -106,6 +106,9 @@ check "flake.nix sets the active theme" grep -q 'activeTheme = "fixture-child";'
 check_eq "dbPrefix" wpx_ "$(jq -r .dbPrefix .github/wordpress-nix.json)"
 check_eq "dropPlugins" '["ghost-plugin","jwt-auth","mainwp-child"]' "$(jq -c .dropPlugins .github/wordpress-nix.json)"
 check_eq "home" https://fixture.example "$(jq -r .home .github/wordpress-nix.json)"
+# The same facts in wordpress-nix.toml, which `wordpress-nix sync` renders that file from.
+check_eq "toml home-url" 'home-url = "https://fixture.example"' "$(grep '^home-url' wordpress-nix.toml)"
+check_eq "toml drop-plugins" 'drop-plugins = ["ghost-plugin", "jwt-auth", "mainwp-child"]' "$(grep '^drop-plugins' wordpress-nix.toml)"
 check ".env.example carries DB_PREFIX" grep -q "^DB_PREFIX='wpx_'" .env.example
 check_eq "nix/vendor-hash seeded with lib.fakeHash (--skip-lock)" "$FAKE_HASH" "$(cat nix/vendor-hash)"
 

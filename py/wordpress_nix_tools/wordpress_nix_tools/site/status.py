@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 
 from wordpress_nix_tools.common import records
 from wordpress_nix_tools.common.cloudflare import Cloudflare, CloudflareError
+from wordpress_nix_tools.site.site_json import site_home, site_name
 
 Http = Callable[[str], int]
 
@@ -75,8 +76,8 @@ def cmd(args, cf: Cloudflare | None = None, http: Http = http_status) -> int:
         site = json.loads((root / ".github" / "wordpress-nix.json").read_text())
     except (OSError, ValueError):
         pass
-    slug = args.slug or site.get("name")
-    domain = args.domain or urlparse(site.get("home") or "").hostname
+    slug = args.slug or site_name(site)
+    domain = args.domain or urlparse(site_home(site) or "").hostname
     if not slug or not domain:
         print("site status: give <slug> and --domain, or run it in the site repository", file=sys.stderr)
         return 2
