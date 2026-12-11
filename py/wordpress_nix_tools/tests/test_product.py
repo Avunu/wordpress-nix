@@ -110,6 +110,41 @@ def test_sync_writes_the_site_files_and_checks_clean(site, bedrock_lock, monkeyp
     assert cli.main(["sync", "--check", "--offline"]) == 0
 
 
+def test_merge_on_green_renders_merge_yml_and_labels_instead(site, bedrock_lock, monkeypatch):
+    git(site, "remote", "add", "origin", "https://github.com/Avunu/site-fixture.git")
+    table = TABLE + (
+        "\n[tool.wordpress-nix.dependabot]\nmerge-on-green = true\n"
+        '\n[tool.wordpress-nix.ci]\ngithub-app = { app-id = "AVUNU_CI_APP_ID", private-key = "AVUNU_CI_PRIVATE_KEY" }\n'
+    )
+    commit(
+        site,
+        {
+            "wordpress-nix.toml": table,
+            "composer.json": '{"name": "avunu/site-fixture"}\n',
+            "composer.lock": json.dumps(bedrock_lock),
+        },
+    )
+    monkeypatch.chdir(site)
+    assert cli.main(["sync", "--write", "--offline"]) == 0
+    deps = (site / ".github/workflows/deps.yml").read_text()
+    assert "merge-on-green: true" in deps
+    assert "${{ vars.AVUNU_CI_APP_ID || secrets.AVUNU_CI_APP_ID }}" in deps
+    merge = (site / ".github/workflows/merge.yml").read_text()
+    assert "site-merge.yml@" in merge
+    assert "workflows: [ci, deps]" in merge
+    assert "${{ secrets.AVUNU_CI_PRIVATE_KEY }}" in merge
+    commit(site, {})
+    assert cli.main(["sync", "--check", "--offline"]) == 0
+
+
+def test_no_merge_yml_without_merge_on_green(site, bedrock_lock, monkeypatch):
+    _site(site, bedrock_lock)
+    monkeypatch.chdir(site)
+    assert cli.main(["sync", "--write", "--offline"]) == 0
+    assert not (site / ".github/workflows/merge.yml").exists()
+    assert "merge-on-green" not in (site / ".github/workflows/deps.yml").read_text()
+
+
 def test_the_gitignore_block_goes_after_the_sites_own_lines(site, bedrock_lock, monkeypatch):
     _site(site, bedrock_lock)
     own = "web/app/plugins/*\n# BEGIN wordpress-nix\n!web/app/plugins/premium\n# END wordpress-nix\n"

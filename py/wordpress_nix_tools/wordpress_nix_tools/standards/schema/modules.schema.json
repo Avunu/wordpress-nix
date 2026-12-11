@@ -92,7 +92,12 @@
             "default": "America/New_York",
             "description": "Composer's daily run is at a time hashed from the slug, in this zone."
           },
-          "open-pull-requests-limit": { "type": "integer", "minimum": 1, "default": 10 }
+          "open-pull-requests-limit": { "type": "integer", "minimum": 1, "default": 10 },
+          "merge-on-green": {
+            "type": "boolean",
+            "default": false,
+            "description": "Where no required checks can protect the integration branch (a private repository on GitHub Free): what the decision table approves is labelled merge-on-green and merged by the GitHub App, through .github/workflows/merge.yml, once every check on its head passed, instead of by GitHub's auto-merge. Needs auto-merge and ci.github-app."
+          }
         }
       },
       "ci": {

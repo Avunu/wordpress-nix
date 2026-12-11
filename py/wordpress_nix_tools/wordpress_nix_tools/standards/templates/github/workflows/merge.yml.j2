@@ -1,0 +1,34 @@
+{% import "github/workflows/_uses.j2" as w with context %}
+{% set app = cfg.ci["github-app"] %}
+# merge-on-green (wordpress-nix docs: production/site-ci.md): no required checks protect
+# the integration branch, so a Dependabot PR the decision table approves is labelled
+# merge-on-green instead of auto-merged, and is merged here, by the GitHub App and pinned
+# to its head, once ci and deps have completed on that head and every check passed.
+name: merge
+on:
+  workflow_run:
+    workflows: [ci, deps]
+    types: [completed]
+permissions: {}
+concurrency:
+  group: {% raw %}merge-${{ github.event.workflow_run.head_sha }}{% endraw %}
+
+  cancel-in-progress: false
+jobs:
+  merge:
+    permissions:
+      checks: read
+      statuses: read
+      pull-requests: read
+      contents: read
+    uses: {{ w.uses("site-merge.yml") }}
+    with:
+      integration-branch: {{ branches.integration | json_string }}
+      merge-method: {{ cfg["repo-policy"]["merge-methods"][0] }}
+{% if app %}
+    secrets:
+      # Org Actions and Dependabot secrets both: a run that follows Dependabot's sees only
+      # the latter. The App's ID may be an Actions variable instead.
+      APP_ID: {{ "${{ vars." ~ app["app-id"] ~ " || secrets." ~ app["app-id"] ~ " }}" }}
+      APP_PRIVATE_KEY: {{ "${{ secrets." ~ app["private-key"] ~ " }}" }}
+{% endif %}

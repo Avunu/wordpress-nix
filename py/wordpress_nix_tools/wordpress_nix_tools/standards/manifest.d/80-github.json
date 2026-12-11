@@ -1,5 +1,5 @@
 {
-  "$comment": "The GitHub files of a site repository (moonshot v3 §5.4, §5.5): Dependabot, the three thin callers of wordpress-nix's reusable site workflows, pinned to the wordpress-nix revision flake.lock locks, and the site's facts.",
+  "$comment": "The GitHub files of a site repository (moonshot v3 §5.4, §5.5): Dependabot, the thin callers of wordpress-nix's reusable site workflows, pinned to the wordpress-nix revision flake.lock locks, and the site's facts.",
   "entries": [
     {
       "path": ".github/dependabot.yml",
@@ -30,8 +30,18 @@
         "ci.nix-cache-variable",
         "dependabot.auto-merge",
         "dependabot.auto-merge-policy",
+        "dependabot.merge-on-green",
         "dependabot.update-branches"
       ]
+    },
+    {
+      "path": ".github/workflows/merge.yml",
+      "template": "github/workflows/merge.yml.j2",
+      "strategy": "whole",
+      "module": "ci",
+      "when": "cfg.dependabot['auto-merge'] and cfg.dependabot['merge-on-green']",
+      "header": "yaml",
+      "uses": ["ci.github-app", "dependabot.auto-merge", "dependabot.merge-on-green"]
     },
     {
       "path": ".github/workflows/audit.yml",
