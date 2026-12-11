@@ -297,3 +297,40 @@ def test_a_development_only_plugin_without_its_companion_warns():
     # Dropped, or no companion at all: nothing to say.
     assert classify.missing_companion(Item(kind="plugin", name="wpcodebox2", disp="drop"), companion, []) is None
     assert classify.missing_companion(wpcb, None, [wpcb]) is None
+
+
+def test_config_render_carries_the_site_facts(repo, tmp_path):
+    """The facts `wordpress-nix sync` renders into .github/wordpress-nix.json live in
+    wordpress-nix.toml, so a sync after the conversion keeps them (it owns that file)."""
+    items = [
+        Item(kind="plugin", name="litespeed-cache", active=True, disp="drop"),
+        Item(kind="plugin", name="mainwp-child", active=True, disp="drop"),
+        Item(kind="plugin", name="hello-dolly", active=False, disp="drop"),
+        Item(kind="plugin", name="akismet", active=True, disp="composer"),
+    ]
+    st = run_for(tmp_path, repo, home="https://example-painting.pro", items=items)
+    text = template.render_config((repo / "templates/bedrock-site/wordpress-nix.toml").read_text(), st)
+    assert 'home-url = "https://example-painting.pro"' in text
+    assert "example.org" not in text
+    assert 'drop-plugins = ["litespeed-cache", "mainwp-child"]' in text
+    assert template.render_config(text, st) == text
+    # The conversion's own site JSON says the same.
+    site = template.site_json(st)
+    assert site["home"] == "https://example-painting.pro"
+    assert site["dropPlugins"] == ["litespeed-cache", "mainwp-child"]
+
+
+def test_config_render_without_facts_leaves_the_template(repo, tmp_path):
+    st = run_for(tmp_path, repo, home="", items=[])
+    src = (repo / "templates/bedrock-site/wordpress-nix.toml").read_text()
+    assert template.render_config(src, st) == src
+
+
+def test_site_json_reads_either_writer():
+    from wordpress_nix_tools.site.site_json import site_home, site_name
+
+    migrate = {"name": "fixture", "home": "https://a.example"}
+    synced = {"slug": "fixture", "homeUrl": "https://a.example"}
+    assert site_home(migrate) == site_home(synced) == "https://a.example"
+    assert site_name(migrate) == site_name(synced) == "fixture"
+    assert site_home({}) == site_name({}) == ""

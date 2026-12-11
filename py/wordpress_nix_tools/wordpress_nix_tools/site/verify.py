@@ -31,6 +31,7 @@ from urllib.parse import urlparse
 from wordpress_nix_tools.common import records
 from wordpress_nix_tools.common.remote import Remote, RemoteError
 from wordpress_nix_tools.site.node import Container, NodeError, find_node
+from wordpress_nix_tools.site.site_json import site_home
 
 SOCKET = "/run/wordpress/wp.sock"
 
@@ -243,7 +244,7 @@ def run_verify(args, legacy: SqlRunner, v3: SqlRunner, c: Container, http: Http,
         site = json.loads((root / ".github" / "wordpress-nix.json").read_text())
     except (OSError, ValueError):
         pass
-    domain = urlparse(args.home or site.get("home") or "").hostname or ""
+    domain = urlparse(args.home or site_home(site) or "").hostname or ""
     if domain:
         inv = records.read(records.find(root, "inventory.json")) if records.find(root, "inventory.json") else {}
         css = "cwicly/" if "cwicly" in (inv.get("localDirs") or []) else ""
