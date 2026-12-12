@@ -3,8 +3,9 @@
 # MariaDB, as the cluster runs it. tests/module.nix tests the module; this tests
 # the site: its plugins and theme load on this platform.
 #
-#   - `wp core install`, `wp plugin activate --all` (premium plugins unlicensed),
-#     the site's activeTheme;
+#   - `wp core install`, `wp plugin activate --all` (premium plugins unlicensed;
+#     repeated while it makes progress, for Requires Plugins add-ons that sort
+#     before their dependency), the site's activeTheme;
 #   - `/`, `/wp/wp-login.php` and `/wp-json/` answer 200;
 #   - the code tree cannot be written; `/app/uploads/2024/01/x.php` is 403;
 #   - no PHP fatal or warning in wp-cli's output (stdout and stderr) or the
@@ -84,6 +85,24 @@ pkgs.testers.runNixOSTest {
             raise AssertionError(f"wp {args}: {found.group(0)}\n{out}")
         return out.strip()
 
+    def activate_all():
+        # wp-cli activates in name order, and WordPress refuses an add-on whose
+        # Requires Plugins dependency is not active yet: woo-chair-builder sorts
+        # before woocommerce. `--all` only takes inactive plugins, so each pass
+        # activates what the last one unblocked; fail once a pass adds nothing.
+        active = None
+        while True:
+            status, out = site.execute("runuser -u wordpress -- wp plugin activate --all 2>&1")
+            found = PHP_PROBLEM.search(out)
+            if found:
+                raise AssertionError(f"wp plugin activate --all: {found.group(0)}\n{out}")
+            if status == 0:
+                return
+            now = site.succeed("runuser -u wordpress -- wp plugin list --status=active --format=count").strip()
+            if now == active:
+                raise AssertionError(f"wp plugin activate --all:\n{out}")
+            active = now
+
     def request(path):
         return site.succeed(
             "curl -sS -o /dev/null -w '%{http_code}' --max-time 60"
@@ -98,7 +117,7 @@ pkgs.testers.runNixOSTest {
     with subtest("install, activate every plugin and the theme"):
         wp("core install --url=http://localhost --title=Smoke --admin_user=admin"
            " --admin_password=smoke_pw_123 --admin_email=admin@example.org --skip-email")
-        wp("plugin activate --all")
+        activate_all()
         ${activateTheme}
         wp("rewrite structure /%postname%/")
 
