@@ -18,8 +18,8 @@ name: site-merge
 # The merge uses the GitHub App's token (APP_ID, APP_PRIVATE_KEY: org Actions and
 # Dependabot secrets, since a run that follows Dependabot's sees only the latter), so it
 # is a push that starts the integration branch's CI; without the App nothing is merged.
-# The job holds the key only after the checks are read, runs on ubuntu-latest, checks
-# nothing out and runs none of the PR's code: `gh` and `jq` only.
+# The job holds the key only after the checks are read, runs on `runs-on` (a fork's run on
+# ubuntu-latest), checks nothing out and runs none of the PR's code: `gh` and `jq` only.
 
 on:
   workflow_call:
@@ -35,6 +35,12 @@ on:
         description: The checks that must pass on the head, as a JSON list of names
         type: string
         default: '["ci / flake", "ci / smoke", "ci / audit"]'
+      runs-on:
+        description: >-
+          The runner of the merge, as JSON: a label or a list of labels
+          (`["self-hosted", "nixos"]`). A run for a PR from a fork runs on ubuntu-latest.
+        type: string
+        default: '["self-hosted", "nixos"]'
     secrets:
       APP_ID:
         description: "The GitHub App's ID (or client ID), as an Actions and a Dependabot secret"
@@ -48,7 +54,7 @@ permissions: {}
 jobs:
   merge:
     if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.workflow_run.head_repository.fork && 'ubuntu-latest' || fromJSON(inputs.runs-on) }}
     timeout-minutes: 10
     permissions:
       checks: read # the check runs on the head

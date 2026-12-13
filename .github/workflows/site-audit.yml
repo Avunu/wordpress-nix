@@ -229,7 +229,7 @@ jobs:
   # builds this site with (cluster → wordpress-nix → nixpkgs in its flake.lock).
   cluster-pins:
     if: github.event_name == 'workflow_dispatch' || github.event.schedule == inputs.daily-cron
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 5
     permissions: {}
     outputs:
