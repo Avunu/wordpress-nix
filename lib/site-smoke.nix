@@ -139,10 +139,11 @@ pkgs.testers.runNixOSTest {
     with subtest("the admin's first visit"):
         # Plugins write their defaults from admin_init on the first admin page load
         # (strong-testimonials' compat options), which a CLI install never runs.
-        cookies = wp("eval " + shlex.quote(
+        # stdout only: a plugin's warning on stderr is no part of the cookie.
+        cookies = site.succeed("runuser -u wordpress -- wp eval " + shlex.quote(
             'foreach ([[AUTH_COOKIE, "auth"], [LOGGED_IN_COOKIE, "logged_in"]] as [$n, $s])'
             ' echo $n, "=", wp_generate_auth_cookie(1, time() + 600, $s), "; ";'
-        ))
+        ) + " 2>/dev/null").strip()
         out = site.succeed(
             "curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 60"
             f" -b {shlex.quote(cookies)} --unix-socket /run/wordpress/wp.sock http://localhost/wp/wp-admin/"
