@@ -12,6 +12,8 @@
 #   - no PHP fatal or warning in wp-cli's output (stdout and stderr) or the
 #     journal, and no permission error in the journal.
 #
+# A site whose composer.lock has WooCommerce runs the woocommerce profile.
+#
 # Needs KVM (the `kvm` system feature): CI runs it on the kvm runners.
 {
   pkgs,
@@ -24,6 +26,8 @@
 }:
 let
   inherit (package.passthru.wordpressNix or { }) activeTheme;
+  # The sizing a cluster app gives a WooCommerce site (memory_limit 384M, not 192M).
+  woocommerce = package.passthru.wordpressNix.woocommerce or false;
   # A statement or nothing: the test driver's type check refuses a branch on a
   # constant.
   activateTheme = lib.optionalString (
@@ -51,7 +55,7 @@ pkgs.testers.runNixOSTest {
     { ... }:
     {
       imports = [ wordpressModule ];
-      virtualisation.memorySize = 2048;
+      virtualisation.memorySize = if woocommerce then 3072 else 2048;
       environment.etc."wordpress-secrets.env" = {
         source = secrets;
         mode = "0400";
@@ -59,6 +63,7 @@ pkgs.testers.runNixOSTest {
       services.wordpress-nix = {
         enable = true;
         inherit package;
+        profile = if woocommerce then "woocommerce" else "brochure";
         phpOptimize = false; # the clang/LTO build is not what this checks
         socketPath = "/run/wordpress/wp.sock";
         environmentFiles = [ "/etc/wordpress-secrets.env" ];

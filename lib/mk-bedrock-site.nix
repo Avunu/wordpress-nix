@@ -70,6 +70,10 @@ let
 
   vendorHash = lib.fileContents vendorHashFile;
 
+  # WooCommerce in the lock: the site's smoke test runs the woocommerce sizing
+  # profile, as its cluster app does.
+  woocommerce = lib.any (n: lib.hasSuffix "/woocommerce" n) (lib.attrNames locked);
+
   composerSettings = {
     # composer/installers and roots/wordpress-core-installer must run: without
     # them every plugin, theme and core itself would land in vendor/.
@@ -286,6 +290,7 @@ php.buildComposerProject2 (
           productionOnlyPlugins
           developmentOnlyPlugins
           activeTheme
+          woocommerce
           ;
       };
     };
