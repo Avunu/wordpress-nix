@@ -6,6 +6,7 @@
 #   - `wp core install`, `wp plugin activate --all` (premium plugins unlicensed;
 #     repeated while it makes progress, for Requires Plugins add-ons that sort
 #     before their dependency), the site's activeTheme;
+#   - the admin's first visit to /wp/wp-admin/ (200, or an activation redirect);
 #   - `/`, `/wp/wp-login.php` and `/wp-json/` answer 200;
 #   - the code tree cannot be written; `/app/uploads/2024/01/x.php` is 403;
 #   - no PHP fatal or warning in wp-cli's output (stdout and stderr) or the
@@ -120,6 +121,22 @@ pkgs.testers.runNixOSTest {
         activate_all()
         ${activateTheme}
         wp("rewrite structure /%postname%/")
+
+    with subtest("the admin's first visit"):
+        # Plugins write their defaults from admin_init on the first admin page load
+        # (strong-testimonials' compat options), which a CLI install never runs.
+        cookies = wp("eval " + shlex.quote(
+            'foreach ([[AUTH_COOKIE, "auth"], [LOGGED_IN_COOKIE, "logged_in"]] as [$n, $s])'
+            ' echo $n, "=", wp_generate_auth_cookie(1, time() + 600, $s), "; ";'
+        ))
+        out = site.succeed(
+            "curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 60"
+            f" -b {shlex.quote(cookies)} --unix-socket /run/wordpress/wp.sock http://localhost/wp/wp-admin/"
+        ).strip()
+        code, _, location = out.partition(" ")
+        assert code == "200" or (code == "302" and "wp-login.php" not in location), (
+            f"/wp/wp-admin/ as the admin: {out}"
+        )
 
     with subtest("it serves"):
         for path in ("/", "/wp/wp-login.php", "/wp-json/"):
