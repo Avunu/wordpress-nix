@@ -10,7 +10,8 @@
 #   - `/`, `/wp/wp-login.php` and `/wp-json/` answer 200;
 #   - the code tree cannot be written; `/app/uploads/2024/01/x.php` is 403;
 #   - no PHP fatal or warning in wp-cli's output (stdout and stderr) or the
-#     journal, and no permission error in the journal.
+#     journal, and no permission error in the journal; a failed DNS lookup is the
+#     offline VM, not the site, and is not counted.
 #
 # A site whose composer.lock has WooCommerce runs the woocommerce profile.
 #
@@ -84,9 +85,17 @@ pkgs.testers.runNixOSTest {
         re.MULTILINE,
     )
 
+    # The VM has no network by design: a plugin's failed lookup of its vendor's API
+    # (woo-advanced-shipment-tracking fetching api.trackship.com) is the sandbox, not
+    # the site.
+    OFFLINE = "php_network_getaddresses"
+
+    def online(text):
+        return "\n".join(line for line in text.splitlines() if OFFLINE not in line)
+
     def wp(args):
         out = site.succeed(f"runuser -u wordpress -- wp {args} 2>&1")
-        found = PHP_PROBLEM.search(out)
+        found = PHP_PROBLEM.search(online(out))
         if found:
             raise AssertionError(f"wp {args}: {found.group(0)}\n{out}")
         return out.strip()
@@ -99,7 +108,7 @@ pkgs.testers.runNixOSTest {
         active = None
         while True:
             status, out = site.execute("runuser -u wordpress -- wp plugin activate --all 2>&1")
-            found = PHP_PROBLEM.search(out)
+            found = PHP_PROBLEM.search(online(out))
             if found:
                 raise AssertionError(f"wp plugin activate --all: {found.group(0)}\n{out}")
             if status == 0:
@@ -157,9 +166,9 @@ pkgs.testers.runNixOSTest {
         assert request("/app/uploads/2024/01/x.php") == "403"
 
     with subtest("no PHP fatal or warning, no permission error"):
-        journal = site.succeed(
+        journal = online(site.succeed(
             "journalctl -o cat --no-pager -u frankenphp -u wordpress-init -u wordpress-migrate -u wordpress-cron"
-        )
+        ))
         for bad in ("PHP Fatal", "PHP Warning", "Permission denied", "Read-only file system", "EACCES", "EROFS"):
             assert bad not in journal, f"{bad} in the journal:\n{journal}"
   '';
