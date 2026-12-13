@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.1.1](https://github.com/Avunu/wordpress-nix/compare/v3.1.0...v3.1.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* site deps, merge and audit jobs run on the caller's runner, not ubuntu-latest ([#119](https://github.com/Avunu/wordpress-nix/issues/119)) ([707e376](https://github.com/Avunu/wordpress-nix/commit/707e376854b8f7418a30a5b729c82734132f9f8e))
+* **site:** drop package dotenv files; lint fails only on parse errors ([#117](https://github.com/Avunu/wordpress-nix/issues/117)) ([daf5fe6](https://github.com/Avunu/wordpress-nix/commit/daf5fe674ab65789ff8adf57f39d3b6d1c74ac9e))
+* **site:** smoke activates plugins in passes, visits wp-admin, sizes WooCommerce sites ([#118](https://github.com/Avunu/wordpress-nix/issues/118)) ([5076397](https://github.com/Avunu/wordpress-nix/commit/5076397b309fc6b6fa0b275c6a6c9ab136c501ef))
+
 ## [3.1.0](https://github.com/Avunu/wordpress-nix/compare/v3.0.3...v3.1.0) (2026-12-11)
 
 
