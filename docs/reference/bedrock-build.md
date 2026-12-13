@@ -33,12 +33,18 @@ How a v3 site repository becomes the read-only tree production serves:
      nodes share it even where the package derivations differ.
 
 2. **The package**, `php.buildComposerProject2` with `composerVendor` set to
-   the FOD. nixpkgs' install hook restores `vendor/` and the installer paths,
+   the FOD. `postConfigure` first lints the committed PHP under `web/app`
+   (`php -l`): a parse or compile error fails the build and names the file; a
+   deprecation or a compile warning (a non-public `__wakeup`) does not.
+   nixpkgs' install hook then restores `vendor/` and the installer paths,
    then runs an offline `composer install`, which writes the autoloader;
    `postBuild` then runs `composer dump-autoload --no-dev --optimize`.
    `installPhase` copies the tree to `$out` (not the hook's
    `share/php/<pname>`), and:
-   - refuses to install `.env*`, `auth.json` or `.git` into the store;
+   - drops the `.env*` files that came with a Composer package (rank-math's
+     `.env.local.example`, StellarWP's `.env.testing`; the source filter has
+     already dropped every committed one), and refuses to install any other
+     `.env*`, `auth.json` or `.git` into the store;
    - links `web/app/uploads` → `/var/lib/wordpress/uploads` and `.env` →
      `/run/wordpress/bedrock.env`, and drops `web/app/{cache,upgrade}`;
    - injects the platform mu-plugins as single files in `web/app/mu-plugins`;
@@ -46,8 +52,7 @@ How a v3 site repository becomes the read-only tree production serves:
      runtime reference of every closure that holds the site;
    - asserts `web/wp/wp-includes/version.php`, `vendor/autoload.php`,
      `vendor/composer/autoload_real.php`, `installed.php` and
-     `InstalledVersions.php` exist, and that the committed PHP under `web/app`
-     parses (`php -l`).
+     `InstalledVersions.php` exist.
 
 `passthru.wordpressNix` carries `php` (the nixpkgs base the runtime optimizes),
 `wordpressVersion` (from `composer.lock`), `vendor`, `uploadsDir`, `envFile`,
