@@ -33,7 +33,7 @@ cron timer.
   data and edge commands: see [Convert a legacy WordPress site](scaffolding/migrate.md)
   and [the CLI](reference/wordpress-nix-cli.md).
 - **Site CI and updates.** `wordpress-nix` (py/wordpress_nix_tools, on
-  python-devops-nix's standards-core) renders each site's managed files, and
+  devops-nix's standards-core) renders each site's managed files, and
   the reusable `site-ci.yml`, `site-deps.yml` and `site-audit.yml` gate, relock
   and audit it. See [Site CI](production/site-ci.md) and
   [Releases and the cluster](production/releases.md).
@@ -48,7 +48,7 @@ cron timer.
 - A read-only document root: Bedrock's `DISALLOW_FILE_MODS`, an immutable store
   path, one writable uploads directory that never runs PHP.
 - Migrate on deploy behind a verified snapshot, rolled back on failure
-  (python-devops-nix's migrate flow, as frappe-nix and odoo-nix use).
+  (devops-nix's migrate flow, as frappe-nix and odoo-nix use).
 - Platform mu-plugins (`mu-plugins/platform-*.php`, injected into every build):
   the runtime posture (`platform-environment.php`: two-factor for
   administrators, no application passwords, no update checks, no executable
@@ -86,7 +86,7 @@ tools/                          # audit-mysql-dump, restore-core-keys, verify-wp
 ## Logging
 
 Everything goes to journald. Every unit the module defines, and the local
-`mysql`, carries python-devops-nix's fields, shared with frappe-nix and
+`mysql`, carries devops-nix's fields, shared with frappe-nix and
 odoo-nix:
 
 | Unit | SYSLOG_IDENTIFIER | APP_SERVICE |

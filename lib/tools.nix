@@ -1,6 +1,6 @@
 # wordpress-nix-tools (py/wordpress_nix_tools) and the two programs built on it:
 #
-#   package        the Python package, on standards-core from python-devops-nix
+#   package        the Python package, on standards-core from devops-nix
 #                  (its lib.standards.package), with the repository's data/ copied
 #                  into it; its pytest suite is the check phase, with the files it
 #                  reads from the repository under $WORDPRESS_NIX_REPO.
@@ -12,7 +12,7 @@
 #                  its PATH.
 {
   pkgs,
-  base, # python-devops-nix's lib
+  base, # devops-nix's lib
   coreRev ? null,
   auditMysqlDump,
   verifyWpChecksums,

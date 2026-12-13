@@ -95,16 +95,16 @@ frankenphp, migrate, cron).
 | `frankenphp` | Caddy and PHP. `socketPath`, or `:80` (and `:443` with `domain`) |
 | `wordpress-cron.timer` | Every minute, `wp cron event run --due-now`; `cron.randomizedDelaySec` spreads sites apart |
 
-Every unit but mysql runs as the service user under python-devops-nix's
+Every unit but mysql runs as the service user under devops-nix's
 sandboxing baseline (`lib.nixos.hardening`, `ProtectSystem=strict`, with the
 `jit` profile: opcache's JIT and PCRE's both need W+X memory), with
 `ReadWritePaths = [ stateDir ]` and its own `PrivateTmp`. The journal fields are
-python-devops-nix's (`APP_SERVICE` web, init, migrate, scheduler, db;
+devops-nix's (`APP_SERVICE` web, init, migrate, scheduler, db;
 `APP_SITE` from `logging.site`), and each unit's `SyslogIdentifier` is its name.
 
 ### Migrate on deploy
 
-`wordpress-migrate` is python-devops-nix's migrate flow
+`wordpress-migrate` is devops-nix's migrate flow
 (`lib.nixos.migrate.script`) with WordPress's commands, as frappe-nix's is with
 Frappe's:
 

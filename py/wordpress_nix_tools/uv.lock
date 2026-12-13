@@ -279,7 +279,7 @@ wheels = [
 [[package]]
 name = "standards-core"
 version = "1.6.0"
-source = { git = "https://github.com/Avunu/python-devops-nix?subdirectory=standards&rev=7391ef964c14e16e6dc29d77bb905274bb4e5774#7391ef964c14e16e6dc29d77bb905274bb4e5774" }
+source = { git = "https://github.com/Avunu/devops-nix?subdirectory=standards&rev=7391ef964c14e16e6dc29d77bb905274bb4e5774#7391ef964c14e16e6dc29d77bb905274bb4e5774" }
 dependencies = [
     { name = "jinja2" },
     { name = "packaging" },
@@ -312,6 +312,6 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8" },
-    { name = "standards-core", git = "https://github.com/Avunu/python-devops-nix?subdirectory=standards&rev=7391ef964c14e16e6dc29d77bb905274bb4e5774" },
+    { name = "standards-core", git = "https://github.com/Avunu/devops-nix?subdirectory=standards&rev=7391ef964c14e16e6dc29d77bb905274bb4e5774" },
 ]
 provides-extras = ["test"]

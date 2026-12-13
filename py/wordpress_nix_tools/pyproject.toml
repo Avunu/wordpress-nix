@@ -18,8 +18,8 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
-    # The engine (DESIGN.md §10.3). Its sha equals flake.lock's python-devops-nix rev.
-    "standards-core @ git+https://github.com/Avunu/python-devops-nix@7391ef964c14e16e6dc29d77bb905274bb4e5774#subdirectory=standards",
+    # The engine (DESIGN.md §10.3). Its sha equals flake.lock's devops-nix rev.
+    "standards-core @ git+https://github.com/Avunu/devops-nix@7391ef964c14e16e6dc29d77bb905274bb4e5774#subdirectory=standards",
 ]
 
 [project.optional-dependencies]

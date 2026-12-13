@@ -22,8 +22,8 @@
     # Shared building blocks with frappe-nix and odoo-nix: lib.checks.mk names
     # and builds the checks. Its own inputs are nixpkgs and flake-parts, both
     # followed, so it adds one node to the lock.
-    python-devops-nix = {
-      url = "github:Avunu/python-devops-nix/release";
+    devops-nix = {
+      url = "github:Avunu/devops-nix/release";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
     };
@@ -51,7 +51,7 @@
       flake-utils,
       flake-parts,
       bedrock,
-      python-devops-nix,
+      devops-nix,
       ...
     }:
     {
@@ -62,15 +62,15 @@
       flakeModules.default = nixpkgs.lib.modules.importApply ./modules/flake-module.nix self;
 
       # One Bedrock site on NixOS, served read-only (docs/reference/nixos-module.md).
-      # It takes python-devops-nix's lib: the unit hardening, the migrate flow,
+      # It takes devops-nix's lib: the unit hardening, the migrate flow,
       # the socket directory and the journald fields.
-      nixosModules.default = import ./modules/nixos.nix { base = python-devops-nix.lib; };
+      nixosModules.default = import ./modules/nixos.nix { base = devops-nix.lib; };
       nixosModules.wordpress-nix = self.nixosModules.default;
 
       # Composable builders, reused by the container build and available to consumers.
       lib = {
         # flake-parts entry point for site flakes: wordpress-nix's own inputs
-        # (nixpkgs, devenv, python-devops-nix) are merged under the site's, so
+        # (nixpkgs, devenv, devops-nix) are merged under the site's, so
         # a site declares only wordpress-nix.
         #   outputs = { self, wordpress-nix, ... }@inputs:
         #     wordpress-nix.lib.mkFlake { inherit inputs; } ({ ... }: { imports = [ wordpress-nix.flakeModules.default ]; ... });
@@ -144,8 +144,8 @@
             let
               tools = import ./lib/tools.nix {
                 inherit pkgs;
-                base = python-devops-nix.lib;
-                coreRev = python-devops-nix.rev or null;
+                base = devops-nix.lib;
+                coreRev = devops-nix.rev or null;
                 auditMysqlDump = self.packages.${system}.audit-mysql-dump;
                 verifyWpChecksums = self.packages.${system}.verify-wp-checksums;
               };
@@ -189,9 +189,9 @@
         # `// { checks.x = ...; }` would drop the earlier checks entirely.
         checks =
           let
-            # The v3 checks are registered through python-devops-nix's helper,
+            # The v3 checks are registered through devops-nix's helper,
             # which names each wordpress-nix-<x>-check.
-            mk = python-devops-nix.lib.checks.mk {
+            mk = devops-nix.lib.checks.mk {
               inherit pkgs;
               product = "wordpress-nix";
             };

@@ -116,7 +116,7 @@ in
             ;
           php = pkgs.${cfg.php};
         };
-        checks = localFlake.inputs.python-devops-nix.lib.checks.mk {
+        checks = localFlake.inputs.devops-nix.lib.checks.mk {
           inherit pkgs;
           product = "site-${cfg.name}";
         };
