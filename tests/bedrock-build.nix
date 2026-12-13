@@ -170,10 +170,16 @@ in
       wordpressVersion = "7.1.5";
       productionOnlyPlugins = [ "fixture-plugin" ];
       activeTheme = "fixture-theme";
+      woocommerce = false;
       version = "7.1.5";
     };
     actual = {
-      inherit (site.passthru.wordpressNix) wordpressVersion productionOnlyPlugins activeTheme;
+      inherit (site.passthru.wordpressNix)
+        wordpressVersion
+        productionOnlyPlugins
+        activeTheme
+        woocommerce
+        ;
       inherit (site) version;
     };
   };
