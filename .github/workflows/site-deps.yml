@@ -38,7 +38,7 @@ name: site-deps
 # completes, merges a labelled PR with the App's token once every check on its head passed.
 #
 # Every job that can hold the App's key (relock-push, auto-merge, update-branches) runs on
-# ubuntu-latest whatever `runs-on` says, runs none of the PR's code, and installs
+# `runs-on` (a fork's PR runs on ubuntu-latest), runs none of the PR's code, and installs
 # wordpress-nix-tools only from wordpress-nix-repo, at the revision the integration
 # branch's flake.lock pins, hash-locked (python-devops-nix's standards-install,
 # `hardened`). Every `gh pr merge --auto` names the head it was decided on
@@ -92,9 +92,10 @@ on:
         default: ""
       runs-on:
         description: >-
-          The runner of relock-plan (the only job that runs the PR's code), as JSON: a label
-          or a list of labels (`["self-hosted", "nixos"]`). A PR from a fork, and every job
-          that can hold a write token, runs on ubuntu-latest.
+          The runner of every job here, as JSON: a label or a list of labels
+          (`["self-hosted", "nixos"]`). A PR from a fork runs on ubuntu-latest, whatever this
+          says. The jobs that hold the App's key run none of the PR's code, and install only
+          the pinned wordpress-nix-tools.
         type: string
         default: '["self-hosted", "nixos"]'
     secrets:
@@ -124,7 +125,7 @@ jobs:
   # GITHUB_TOKEN only, nothing checked out or run.
   disarm:
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && (startsWith(github.head_ref, 'dependabot/composer/') || inputs.merge-on-green) && inputs.auto-merge
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON(inputs.runs-on) }}
     timeout-minutes: 5
     permissions:
       contents: write # gh pr merge --disable-auto
@@ -283,7 +284,7 @@ jobs:
   relock-push:
     needs: relock-plan
     if: needs.relock-plan.outputs.empty == 'false'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 15
     permissions:
       contents: write # push the relock commit to the Dependabot branch without the App
@@ -461,7 +462,7 @@ jobs:
     # After disarm: a label it removes from this head is not removed after the verdict.
     needs: [disarm, relock-plan]
     if: always() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && inputs.auto-merge && (needs.disarm.result == 'success' || needs.disarm.result == 'skipped') && (needs.relock-plan.result == 'success' || needs.relock-plan.result == 'skipped')
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 10
     permissions:
       contents: write # gh pr merge --auto without the App
@@ -614,7 +615,7 @@ jobs:
       && inputs.auto-merge
       && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
       || (needs.auto-merge.outputs.result == 'wait' && needs.relock-push.result != 'success'))
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON(inputs.runs-on) }}
     timeout-minutes: 5
     permissions:
       contents: write # gh pr merge --disable-auto
@@ -643,7 +644,7 @@ jobs:
 
   sweep:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON(inputs.runs-on) }}
     timeout-minutes: 10
     permissions:
       contents: read # the checkout, and which workflows exist on each PR head
@@ -673,7 +674,7 @@ jobs:
 
   update-branches:
     if: inputs.update-branches && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON(inputs.runs-on) }}
     timeout-minutes: 15
     # One run at a time; a burst of merges leaves one run pending, which sees them all.
     concurrency:
