@@ -234,6 +234,12 @@ php.buildComposerProject2 (
       composer dump-autoload --no-dev --optimize --no-plugins --no-scripts --no-interaction
     '';
 
+    # Package files stay byte for byte as published: PHP is served, never
+    # run as a script, and patchShebangs would rewrite `#!/usr/bin/env php` in
+    # a plugin's bundled CLI tools (give's stripe-php update_certs.php, tcpdf's
+    # tcpdf_addfont.php), which verify-wp-checksums then reports as modified.
+    dontPatchShebangs = true;
+
     # The tree itself, not the hook's share/php/<pname>: the NixOS module
     # serves ''${package}/web and reads ''${package}/.env. So no
     # `runHook preInstall`, whose composerInstallInstallHook would copy the

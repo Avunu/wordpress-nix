@@ -19,6 +19,8 @@
 #   bedrock-build-eval     passthru: the WordPress version from composer.lock.
 #   bedrock-build-package-dotenv  a Composer package's .env.testing and
 #                          .env.local.example are dropped, not a build failure.
+#   bedrock-build-shebang  an executable package file's `#!/usr/bin/env php`
+#                          is left as published, not patched to a store path.
 #   bedrock-build-lint-warning  committed PHP with a compile warning (a private
 #                          __wakeup) builds.
 #   bedrock-build-lint-error  committed PHP that does not parse fails, naming
@@ -50,6 +52,14 @@ let
   packageDotenv = site.overrideAttrs (old: {
     postBuild = old.postBuild + ''
       touch web/app/plugins/fixture-plugin/.env.testing web/app/plugins/fixture-plugin/.env.local.example
+    '';
+  });
+
+  # give bundles stripe-php's update_certs.php, executable, with this shebang.
+  shebang = site.overrideAttrs (old: {
+    postBuild = old.postBuild + ''
+      printf '#!/usr/bin/env php\n<?php\n' > web/app/plugins/fixture-plugin/cli.php
+      chmod +x web/app/plugins/fixture-plugin/cli.php
     '';
   });
 
@@ -151,6 +161,12 @@ in
       echo "FAIL: a package dotenv file reached the store tree" >&2; exit 1
     fi
     echo "bedrock-build-package-dotenv: ok"
+  '';
+
+  bedrock-build-shebang = checks.script "bedrock-build-shebang" { } ''
+    head -n1 ${shebang}/web/app/plugins/fixture-plugin/cli.php | grep -qx '#!/usr/bin/env php' \
+      || { echo "FAIL: the package file's shebang was rewritten" >&2; exit 1; }
+    echo "bedrock-build-shebang: ok"
   '';
 
   bedrock-build-lint-warning = checks.script "bedrock-build-lint-warning" { } ''
