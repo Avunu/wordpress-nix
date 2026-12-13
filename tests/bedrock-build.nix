@@ -17,6 +17,12 @@
 #   bedrock-build-collision  a committed plugin named like a Composer package
 #                          fails the build.
 #   bedrock-build-eval     passthru: the WordPress version from composer.lock.
+#   bedrock-build-package-dotenv  a Composer package's .env.testing and
+#                          .env.local.example are dropped, not a build failure.
+#   bedrock-build-lint-warning  committed PHP with a compile warning (a private
+#                          __wakeup) builds.
+#   bedrock-build-lint-error  committed PHP that does not parse fails, naming
+#                          the file, though other files share its lint batch.
 {
   pkgs,
   checks,
@@ -39,6 +45,38 @@ let
       echo '<?php' > web/app/plugins/fixture-plugin/fixture-plugin.php
     '';
   });
+
+  # rank-math, give and kadence-blocks ship these from the registry.
+  packageDotenv = site.overrideAttrs (old: {
+    postBuild = old.postBuild + ''
+      touch web/app/plugins/fixture-plugin/.env.testing web/app/plugins/fixture-plugin/.env.local.example
+    '';
+  });
+
+  # More committed files, as if in the repository: the lint runs first thing
+  # in postConfigure, over the unpacked tree.
+  withCommitted =
+    files:
+    site.overrideAttrs {
+      preConfigure = lib.concatStrings (
+        lib.mapAttrsToList (path: text: ''
+          mkdir -p "$(dirname ${path})"
+          cp ${pkgs.writeText "committed.php" text} ${path}
+        '') files
+      );
+    };
+
+  lintWarning = withCommitted {
+    "web/app/plugins/committed-premium/legacy.php" = ''
+      <?php
+      class Legacy_Singleton { private function __wakeup() {} }
+    '';
+  };
+
+  lintError = withCommitted {
+    "web/app/plugins/committed-premium/a-fine.php" = "<?php echo 1;\n";
+    "web/app/plugins/committed-premium/broken.php" = "<?php\n$x = $phone{0};\n";
+  };
 
   php = lib.getExe pkgs.php84;
 in
@@ -104,6 +142,27 @@ in
   bedrock-build-collision = checks.script "bedrock-build-collision" { } ''
     grep -q 'collides with a Composer package of the same name' \
       ${pkgs.testers.testBuildFailure collision}/testBuildFailure.log
+  '';
+
+  bedrock-build-package-dotenv = checks.script "bedrock-build-package-dotenv" { } ''
+    pkg=${packageDotenv}
+    [ -d "$pkg/web/app/plugins/fixture-plugin" ] || { echo "FAIL: fixture-plugin is missing" >&2; exit 1; }
+    if find "$pkg/" -name '.env*' ! -path "$pkg/.env" | grep .; then
+      echo "FAIL: a package dotenv file reached the store tree" >&2; exit 1
+    fi
+    echo "bedrock-build-package-dotenv: ok"
+  '';
+
+  bedrock-build-lint-warning = checks.script "bedrock-build-lint-warning" { } ''
+    [ -f ${lintWarning}/web/app/plugins/committed-premium/legacy.php ]
+    echo "bedrock-build-lint-warning: ok"
+  '';
+
+  bedrock-build-lint-error = checks.script "bedrock-build-lint-error" { } ''
+    log=${pkgs.testers.testBuildFailure lintError}/testBuildFailure.log
+    grep -q 'Parse error: .*committed-premium/broken.php' "$log"
+    grep -q 'committed PHP under web/app does not parse' "$log"
+    echo "bedrock-build-lint-error: ok"
   '';
 
   bedrock-build-eval = checks.eval "bedrock-build-eval" {

@@ -174,6 +174,20 @@ php.buildComposerProject2 (
     inherit php;
 
     postConfigure = ''
+      # Committed code is the one part of web/app no registry vouches for. Only a parse or
+      # compile error fails: a deprecation (an implicitly nullable parameter under PHP 8.4) or a
+      # compile warning (a non-public __wakeup) leaves a file that loads. `php -l` exits 255 on
+      # a bad file, which would make xargs stop before the report, hence the `|| :`.
+      find web/app -name '*.php' -print0 \
+        | xargs -0 -r -n 100 -P "$NIX_BUILD_CORES" \
+            sh -c 'php -n -d error_reporting="E_ALL & ~E_DEPRECATED" -l "$@" 2>&1 || :' php-lint \
+        | { grep -E '^(PHP )?(Parse|Fatal) error' || true; } > "$TMPDIR/lint"
+      if [[ -s "$TMPDIR/lint" ]]; then
+        cat "$TMPDIR/lint" >&2
+        echo "mkBedrockSite: committed PHP under web/app does not parse" >&2
+        exit 1
+      fi
+
       wpdir=$(jq -r '.extra."wordpress-install-dir" // "web/wp"' composer.json)
       mkdir -p "$(dirname "$wpdir")"
       cp -a ${vendor}/"$wpdir" "$wpdir"
@@ -225,7 +239,14 @@ php.buildComposerProject2 (
       cp -a . "$out/"
       cd "$out"
 
-      # Fail closed on anything that must not be in a store path.
+      # The source filter drops every committed .env*, so one here came with a
+      # Composer package (rank-math's cmb2 .env.local.example, StellarWP's
+      # .env.testing): public registry content already in the vendor FOD, and
+      # no runtime file. Dropped, so a site's .env is only ever the runtime link.
+      find . -name '.env*' \( -type f -o -type l \) -print -delete \
+        | sed 's/^/mkBedrockSite: dropping a package dotenv file: /' >&2
+
+      # Fail closed on anything else that must not be in a store path.
       leaked=$(find . \( -name '.env*' -o -name auth.json -o -name .git \) -print)
       if [[ -n "$leaked" ]]; then
         echo "mkBedrockSite: refusing to install secrets or VCS state into the store:" >&2
@@ -259,18 +280,6 @@ php.buildComposerProject2 (
         fi
       done
 
-      # Committed code is the one part of web/app no registry vouches for. Only a parse error
-      # fails: deprecations (an implicitly nullable parameter in vendored code, under PHP 8.4)
-      # are not reported, since `php -l` prints them and exits non-zero though the file parses.
-      (cd ${cleanedSrc} && find web/app -name '*.php' -print0) \
-        | (cd ${cleanedSrc} && xargs -0 -r -n 100 -P "$NIX_BUILD_CORES" \
-            php -n -d error_reporting='E_ALL & ~E_DEPRECATED' -l) \
-        | { grep -v -e '^No syntax errors detected' -e '^[[:space:]]*$' || true; } > "$TMPDIR/lint"
-      if [[ -s "$TMPDIR/lint" ]]; then
-        cat "$TMPDIR/lint" >&2
-        echo "mkBedrockSite: committed PHP under web/app does not parse" >&2
-        exit 1
-      fi
       runHook postInstall
     '';
 
