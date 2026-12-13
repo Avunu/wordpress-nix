@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.2](https://github.com/Avunu/wordpress-nix/compare/v3.1.1...v3.1.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **site:** keep package shebangs as published ([#121](https://github.com/Avunu/wordpress-nix/issues/121)) ([19e6fe5](https://github.com/Avunu/wordpress-nix/commit/19e6fe590885f7809c7863662a13e0fdcca9b5d3))
+
 ## [3.1.1](https://github.com/Avunu/wordpress-nix/compare/v3.1.0...v3.1.1) (2026-12-13)
 
 
