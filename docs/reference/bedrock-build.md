@@ -4,7 +4,7 @@ description: "How a site repository becomes the read-only tree production serves
 nav_title: Bedrock build
 order: 3
 tags: [reference, bedrock, build]
-updated: 2026-11-24
+updated: 2026-12-15
 ---
 
 # The Bedrock build (v3)
@@ -29,7 +29,7 @@ How a v3 site repository becomes the read-only tree production serves:
      `vendor/autoload.php`, `vendor/composer/{autoload_*,ClassLoader,platform_check}.php`,
      `LICENSE`, `installed.php` and `InstalledVersions.php`. What stays is the
      packages and `installed.json`.
-   - Its store path is its name and its hash, so CI, Attic and the cluster
+   - Its store path is its name and its hash, so CI, the binary cache and the cluster
      nodes share it even where the package derivations differ.
 
 2. **The package**, `php.buildComposerProject2` with `composerVendor` set to

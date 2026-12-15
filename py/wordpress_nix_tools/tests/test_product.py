@@ -106,6 +106,14 @@ def test_sync_writes_the_site_files_and_checks_clean(site, bedrock_lock, monkeyp
     }
     ci = (site / ".github/workflows/ci.yml").read_text()
     assert "site-ci.yml@" in ci and "smoke-runs-on" in ci
+    # site-ci's flake job pushes to a niks3 cache with its OIDC token: the caller grants it.
+    assert "      id-token: write\n" in ci
+    for name in ("ci", "deps", "audit"):
+        text = (site / f".github/workflows/{name}.yml").read_text()
+        assert "nix-cache: ${{ vars.WORDPRESS_NIX_CACHE }}" in text, name
+        assert "nix-cache-key: ${{ vars.WORDPRESS_NIX_CACHE_KEY }}" in text, name
+        assert "NIX_CACHE_URL: ${{ secrets.WORDPRESS_NIX_CACHE_URL }}" in text, name
+        assert "attic" not in text, name
     commit(site, {})
     assert cli.main(["sync", "--check", "--offline"]) == 0
 

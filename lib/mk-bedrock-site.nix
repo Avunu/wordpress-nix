@@ -17,7 +17,7 @@
 #
 #   - The vendor hash covers composer.json and composer.lock only, so committed
 #     premium code and everything else in the repository never perturbs it.
-#   - The FOD's store path depends only on its name and hash, so CI, Attic and
+#   - The FOD's store path depends only on its name and hash, so CI, the binary cache and
 #     the cluster nodes share it even where the package derivations differ.
 #   - Composer plugins run (composerNoPlugins = false): composer/installers
 #     places wp-plugin/* and wp-theme/* under web/app, and

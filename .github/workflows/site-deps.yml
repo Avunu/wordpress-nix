@@ -28,7 +28,7 @@ name: site-deps
 #
 # With the GitHub App (APP_ID and APP_PRIVATE_KEY, as org Actions and Dependabot secrets)
 # the pushes and merges use its token, so they start CI by themselves; the App-made merge's
-# push to main runs site-ci, which uploads the vendor tree with the cache's write token.
+# push to main runs site-ci, which uploads the vendor tree to the binary cache.
 # Without one, GITHUB_TOKEN, and CI is dispatched.
 #
 # merge-on-green (dependabot.merge-on-green): where no required checks can protect the
@@ -55,7 +55,13 @@ on:
         type: string
         default: main
       nix-cache:
-        description: '"", "cachix:<name>" or "attic:<endpoint>/<cache>" (the WORDPRESS_NIX_CACHE variable)'
+        description: '"", "cachix:<name>" or "niks3:<audience>" (the WORDPRESS_NIX_CACHE variable)'
+        type: string
+        default: ""
+      nix-cache-key:
+        description: >-
+          A niks3 cache's public key, <name>:<base64> (the WORDPRESS_NIX_CACHE_KEY variable).
+          Optional when the site flake's nixConfig lists it.
         type: string
         default: ""
       auto-merge:
@@ -100,6 +106,12 @@ on:
         default: '["self-hosted", "nixos"]'
     secrets:
       NIX_CACHE_READ_TOKEN:
+        description: Cachix's read token, as an Actions and a Dependabot secret
+        required: false
+      NIX_CACHE_URL:
+        description: >-
+          A niks3 cache's URL (WORDPRESS_NIX_CACHE_URL), its read credential, as an Actions
+          and a Dependabot secret. Optional when the site flake's nixConfig lists it.
         required: false
       APP_ID:
         description: >-
@@ -191,7 +203,7 @@ jobs:
           determinate: false
 
       # The binary cache (moonshot v3 §4.16), read only: none, cachix:<name> or
-      # attic:<endpoint>/<cache>.
+      # niks3:<audience>.
       - id: cache
         name: Binary cache
         env:
@@ -202,13 +214,8 @@ jobs:
           case "$CACHE" in
             "") echo "kind=none" >> "$GITHUB_OUTPUT" ;;
             cachix:*) echo "kind=cachix" >> "$GITHUB_OUTPUT"; echo "name=${CACHE#cachix:}" >> "$GITHUB_OUTPUT" ;;
-            attic:*/*)
-              rest="${CACHE#attic:}"
-              echo "kind=attic" >> "$GITHUB_OUTPUT"
-              echo "endpoint=${rest%/*}" >> "$GITHUB_OUTPUT"
-              echo "name=${rest##*/}" >> "$GITHUB_OUTPUT"
-              ;;
-            *) echo "::error::nix-cache must be empty, cachix:<name> or attic:<endpoint>/<cache>, not $CACHE"; exit 1 ;;
+            niks3:https://?*) echo "kind=niks3" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::nix-cache must be empty, cachix:<name> or niks3:<audience> (niks3:https://...), not $CACHE"; exit 1 ;;
           esac
           if [ -n "$CACHE" ] && [ "$RUNNER_ENVIRONMENT" != github-hosted ]; then
             # A self-hosted runner's home outlives the job: the cache's credentials stay in the job's temp dir.
@@ -229,19 +236,15 @@ jobs:
           authToken: ${{ secrets.NIX_CACHE_READ_TOKEN }}
           skipPush: true
 
-      - if: steps.cache.outputs.kind == 'attic'
-        name: attic
-        env:
-          TOKEN: ${{ secrets.NIX_CACHE_READ_TOKEN }}
-          ENDPOINT: ${{ steps.cache.outputs.endpoint }}
-          NAME: ${{ steps.cache.outputs.name }}
-        run: |
-          set -euo pipefail
-          # Not `nix profile install`: a self-hosted runner's profile outlives the job.
-          attic="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/nixos-unstable#attic-client^out")/bin"
-          PATH="$attic:$PATH"
-          attic login ci "$ENDPOINT" ${TOKEN:+"$TOKEN"}
-          attic use "ci:$NAME"
+      # A niks3 cache, read only: its URL and key, or, both empty, the site flake's nixConfig,
+      # which the action's accept-flake-config lets Nix read. After the installer: it writes
+      # NIX_CONFIG.
+      - if: steps.cache.outputs.kind == 'niks3'
+        name: niks3
+        uses: Avunu/devops-nix/.github/actions/nix-cache@fd72de27e69b04ff0fabbfa0a822a7dcf332f36f # main (no release yet)
+        with:
+          substituters: ${{ secrets.NIX_CACHE_URL }}
+          public-keys: ${{ inputs.nix-cache-key }}
 
       # The vendor FOD rebuilt from the PR's composer.lock (with lib.fakeHash, then its own
       # hash), written to nix/vendor-hash and confirmed by a second build (lib/relock.nix).
