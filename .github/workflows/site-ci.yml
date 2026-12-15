@@ -173,7 +173,7 @@ jobs:
       # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@fd72de27e69b04ff0fabbfa0a822a7dcf332f36f # main (no release yet)
+        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -218,7 +218,7 @@ jobs:
 
       - if: steps.cache.outputs.write == 'true' && steps.cache.outputs.kind == 'niks3'
         name: Push the vendor tree to the niks3 cache
-        uses: Avunu/devops-nix/.github/actions/nix-cache@fd72de27e69b04ff0fabbfa0a822a7dcf332f36f # main (no release yet)
+        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
         with:
           push: ${{ runner.temp }}/vendor-out
           url: ${{ secrets.NIX_CACHE_URL }}
@@ -285,7 +285,7 @@ jobs:
       # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@fd72de27e69b04ff0fabbfa0a822a7dcf332f36f # main (no release yet)
+        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -357,7 +357,7 @@ jobs:
       # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@fd72de27e69b04ff0fabbfa0a822a7dcf332f36f # main (no release yet)
+        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
