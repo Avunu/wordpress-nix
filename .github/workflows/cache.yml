@@ -59,7 +59,7 @@ jobs:
       # the installer, and with no job-level NIX_CONFIG to shadow it). It also reads the niks3 cache when
       # the repository has one (NIX_CACHE_URL, NIX_CACHE_KEY); both empty, only the flake's nixConfig.
       - name: Read the caches
-        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ vars.NIX_CACHE_KEY }}
@@ -143,7 +143,7 @@ jobs:
         if: >-
           (github.event_name == 'push' || github.event_name == 'schedule')
           && github.ref == 'refs/heads/main' && vars.NIX_CACHE_AUDIENCE != ''
-        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
         with:
           push: outputs.txt
           url: ${{ secrets.NIX_CACHE_URL }}
