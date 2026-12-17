@@ -364,12 +364,13 @@ in
             };
           }
           // lib.optionalAttrs cfg.mailpit.enable {
-            mailpit.exec = ''
-              exec ${pkgs.mailpit}/bin/mailpit \
-                --smtp 127.0.0.1:${toString mailpitSmtpPort} \
-                --listen 127.0.0.1:${toString mailpitHttpPort} \
-                --database "$DEVENV_STATE/mailpit.db"
-            '';
+            # devops-nix's lib.mailpit.
+            mailpit.exec = base.mailpit.command {
+              inherit pkgs;
+              database = "$DEVENV_STATE/mailpit.db";
+              smtp = "127.0.0.1:${toString mailpitSmtpPort}";
+              ui = "127.0.0.1:${toString mailpitHttpPort}";
+            };
           };
 
           enterShell = ''
