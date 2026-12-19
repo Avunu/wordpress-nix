@@ -73,6 +73,8 @@ def is_wordpress_nix_flake(text: str) -> bool:
 
 
 def is_v2_flake(text: str) -> bool:
+    # "Avunu/wordpress" is a prefix of both the old name (github:Avunu/wordpress) and the
+    # current one (github:Avunu/wordpress-nix), so a v2 flake is found under either.
     return ("Avunu/wordpress" in text or "wordpress-nix" in text) and not is_wordpress_nix_flake(text)
 
 

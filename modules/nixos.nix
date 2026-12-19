@@ -28,14 +28,14 @@
 # in the store). config/application.php is never edited.
 #
 # Units: wordpress-init, mysql (database.createLocally), wordpress-migrate
-# (devops-nix's migrate flow: `wp core update-db` behind a verified
+# (nix-devops's migrate flow: `wp core update-db` behind a verified
 # snapshot, after an is-installed check), frankenphp, the wordpress-cron
 # timer, and wordpress-env.path (a secret rewritten in place restarts
 # wordpress-init, and through Requires= frankenphp and migrate). Each defines its own PrivateTmp, and all but mysql run under
-# devops-nix's sandboxing baseline (lib.nixos.hardening) with the `jit`
+# nix-devops's sandboxing baseline (lib.nixos.hardening) with the `jit`
 # profile: opcache's JIT and PCRE's both map W+X memory.
 #
-# Outer layer: the flake passes devops-nix's lib as `base`.
+# Outer layer: the flake passes nix-devops's lib as `base`.
 { base }:
 {
   config,
@@ -337,7 +337,7 @@ let
 
   # ---- migrate on deploy ----------------------------------------------------
   #
-  # devops-nix's migrate flow (lib.nixos.migrate.script), frappe-nix's
+  # nix-devops's migrate flow (lib.nixos.migrate.script), frappe-nix's
   # steps with WordPress's commands:
   #
   #   check      finish an interrupted rollback; skip (100) when this build
@@ -478,7 +478,7 @@ let
 
   # ---- units ----------------------------------------------------------------
 
-  # journald fields shared with frappe-nix and odoo-nix (devops-nix's
+  # journald fields shared with frappe-nix and odoo-nix (nix-devops's
   # lib.journald.fields): the log shipper's labels. SyslogIdentifier is the
   # unit's name.
   logFields =

@@ -1,6 +1,6 @@
 # wordpress-nix-tools
 
-wordpress-nix's Python tools, on devops-nix's standards-core:
+wordpress-nix's Python tools, on nix-devops's standards-core:
 
 - `wordpress-init` (`python -m wordpress_nix_tools.wordpress_init`): the scaffolder
   behind `nix run github:Avunu/wordpress-nix`. It creates a Bedrock site, or converts a

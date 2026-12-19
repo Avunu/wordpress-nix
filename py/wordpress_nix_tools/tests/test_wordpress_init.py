@@ -125,6 +125,15 @@ def test_template_flake_render(repo, tmp_path):
     assert 'inputs.wordpress-nix.url = "github:Avunu/wordpress-nix/v' in text
 
 
+@pytest.mark.parametrize("url", ["github:Avunu/wordpress", "github:Avunu/wordpress-nix", "github:Avunu/wordpress/v2"])
+def test_v2_flake_is_found_under_the_old_and_new_repo_name(url):
+    from wordpress_nix_tools.wordpress_init import detect
+
+    flake = f'{{ inputs.wordpress-nix.url = "{url}"; outputs = i: i.wordpress-nix.lib.mkFlake {{ inherit i; }} {{ }}; }}'
+    assert detect.is_v2_flake(flake)
+    assert not detect.is_wordpress_nix_flake(flake)
+
+
 def test_dependabot_time_is_stable_and_early():
     t = template.dependabot_time("examplepainting")
     assert t == template.dependabot_time("examplepainting")
