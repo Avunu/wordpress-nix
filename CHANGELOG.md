@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.0](https://github.com/Avunu/wordpress-nix/compare/v3.1.2...v3.2.0) (2026-12-19)
+
+
+### Features
+
+* **ci:** replace the Attic cache with niks3 ([#127](https://github.com/Avunu/wordpress-nix/issues/127)) ([02b1698](https://github.com/Avunu/wordpress-nix/commit/02b1698b88a4ac5513ea401bd138fa2070d6713a))
+
 ## [3.1.2](https://github.com/Avunu/wordpress-nix/compare/v3.1.1...v3.1.2) (2026-12-13)
 
 
