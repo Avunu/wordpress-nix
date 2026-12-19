@@ -7,7 +7,8 @@ name: site-ci
 #                      validate, the vendor hash, the build (and any the site adds); no
 #                      dump, auth.json or .env tracked. A push to the integration branch
 #                      then uploads the vendor tree (the FOD the cluster substitutes by its
-#                      output path) to the binary cache with the write token.
+#                      output path) to the binary cache: Cachix's with the write token, a
+#                      niks3 cache with the job's GitHub OIDC token.
 #   ci / smoke         (required) checks.smoke: the package booted in a NixOS VM, on a KVM
 #                      runner.
 #   ci / audit         (required) the networked audits, as job steps outside the sandbox:
@@ -23,6 +24,21 @@ name: site-ci
 # Every job runs the site's own flake (its locked wordpress-nix) and holds no write token
 # but the cache's, which only a push to the integration branch sees. A pull request from
 # a fork runs on ubuntu-latest; the rest on the runners the caller names.
+#
+# The binary cache (`nix-cache`, the WORDPRESS_NIX_CACHE variable) is none, cachix:<name>,
+# or niks3:<audience>, a cluster's niks3 cache (`avc cache show` prints its audience):
+# read from its URL, a read credential (the NIX_CACHE_URL secret), and its key
+# (`nix-cache-key`), or, when both are empty, from the site flake's nixConfig. flake pushes
+# to it with the job's OIDC token, which the cache's push rule takes only from the
+# integration branch's pushes; so flake asks for `id-token: write`, and the caller's job
+# must grant it, or GitHub refuses to start the workflow:
+#
+#   jobs:
+#     ci:
+#       permissions:
+#         contents: read
+#         id-token: write # site-ci's flake pushes to the niks3 cache with its OIDC token
+#       uses: Avunu/wordpress-nix/.github/workflows/site-ci.yml@<sha> # vX.Y.Z
 
 on:
   workflow_call:
@@ -42,7 +58,13 @@ on:
         type: string
         default: '["self-hosted", "linux", "x64", "kvm"]'
       nix-cache:
-        description: '"", "cachix:<name>" or "attic:<endpoint>/<cache>" (the WORDPRESS_NIX_CACHE variable)'
+        description: '"", "cachix:<name>" or "niks3:<audience>" (the WORDPRESS_NIX_CACHE variable)'
+        type: string
+        default: ""
+      nix-cache-key:
+        description: >-
+          A niks3 cache's public key, <name>:<base64> (the WORDPRESS_NIX_CACHE_KEY variable).
+          Optional when the site flake's nixConfig lists it.
         type: string
         default: ""
       wordpress-nix-override:
@@ -51,10 +73,15 @@ on:
         default: ""
     secrets:
       NIX_CACHE_TOKEN:
-        description: The cache's write token (WORDPRESS_NIX_CACHE_TOKEN), used on a push to the integration branch only
+        description: Cachix's write token (WORDPRESS_NIX_CACHE_TOKEN), used on a push to the integration branch only
         required: false
       NIX_CACHE_READ_TOKEN:
-        description: The cache's read token (WORDPRESS_NIX_CACHE_READ_TOKEN)
+        description: Cachix's read token (WORDPRESS_NIX_CACHE_READ_TOKEN)
+        required: false
+      NIX_CACHE_URL:
+        description: >-
+          A niks3 cache's URL (WORDPRESS_NIX_CACHE_URL), its read credential. Optional when the
+          site flake's nixConfig lists it; required to push.
         required: false
       WORDFENCE_API_KEY:
         description: The Wordfence Intelligence API key (an Actions and a Dependabot secret)
@@ -71,6 +98,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+      id-token: write # the push to a niks3 cache (a push to the integration branch only)
     steps:
       # A self-hosted runner reuses $RUNNER_TEMP and the workspace, and an interrupted job leaves
       # read-only files there (copies out of the Nix store) that the runner's cleanup and checkout
@@ -99,28 +127,29 @@ jobs:
         with:
           determinate: false
 
-      # The binary cache (moonshot v3 §4.16): none, cachix:<name> or attic:<endpoint>/<cache>.
-      # Only a push to the integration branch ever sees the write token.
+      # The binary cache (moonshot v3 §4.16): none, cachix:<name> or niks3:<audience>.
+      # Only a push to the integration branch ever sees the write token, or pushes to niks3.
       - id: cache
         name: Binary cache
         env:
           CACHE: ${{ inputs.nix-cache }}
           OVERRIDE: ${{ inputs.wordpress-nix-override }}
           WRITE: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', inputs.integration-branch) }}
+          HAS_URL: ${{ secrets.NIX_CACHE_URL != '' }}
         run: |
           set -euo pipefail
           case "$CACHE" in
             "") echo "kind=none" >> "$GITHUB_OUTPUT" ;;
             cachix:*) echo "kind=cachix" >> "$GITHUB_OUTPUT"; echo "name=${CACHE#cachix:}" >> "$GITHUB_OUTPUT" ;;
-            attic:*/*)
-              rest="${CACHE#attic:}"
-              echo "kind=attic" >> "$GITHUB_OUTPUT"
-              echo "endpoint=${rest%/*}" >> "$GITHUB_OUTPUT"
-              echo "name=${rest##*/}" >> "$GITHUB_OUTPUT"
-              ;;
-            *) echo "::error::nix-cache must be empty, cachix:<name> or attic:<endpoint>/<cache>, not $CACHE"; exit 1 ;;
+            niks3:https://?*) echo "kind=niks3" >> "$GITHUB_OUTPUT"; echo "audience=${CACHE#niks3:}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::nix-cache must be empty, cachix:<name> or niks3:<audience> (niks3:https://...), not $CACHE"; exit 1 ;;
           esac
           echo "write=$WRITE" >> "$GITHUB_OUTPUT"
+          if [ "$WRITE" = true ] && [[ "$CACHE" == niks3:* ]] && [ "$HAS_URL" != true ]; then
+            # The push names the cache by its URL: the flake's nixConfig is not read for it.
+            echo "::error::nix-cache is $CACHE, but the NIX_CACHE_URL secret (WORDPRESS_NIX_CACHE_URL) is not set: the vendor tree cannot be pushed"
+            exit 1
+          fi
           if [ -n "$CACHE" ] && [ "$RUNNER_ENVIRONMENT" != github-hosted ]; then
             # A self-hosted runner's home outlives the job: the cache's credentials stay in the job's temp dir.
             mkdir -p "$RUNNER_TEMP/config"
@@ -140,20 +169,14 @@ jobs:
           authToken: ${{ steps.cache.outputs.write == 'true' && secrets.NIX_CACHE_TOKEN || secrets.NIX_CACHE_READ_TOKEN }}
           skipPush: true
 
-      - if: steps.cache.outputs.kind == 'attic'
-        name: attic
-        env:
-          TOKEN: ${{ steps.cache.outputs.write == 'true' && secrets.NIX_CACHE_TOKEN || secrets.NIX_CACHE_READ_TOKEN }}
-          ENDPOINT: ${{ steps.cache.outputs.endpoint }}
-          NAME: ${{ steps.cache.outputs.name }}
-        run: |
-          set -euo pipefail
-          # Not `nix profile install`: a self-hosted runner's profile outlives the job.
-          attic="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/nixos-unstable#attic-client^out")/bin"
-          echo "$attic" >> "$GITHUB_PATH"
-          PATH="$attic:$PATH"
-          attic login ci "$ENDPOINT" ${TOKEN:+"$TOKEN"}
-          attic use "ci:$NAME"
+      # A niks3 cache: its URL and key, or, both empty, the site flake's nixConfig, which the
+      # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
+      - if: steps.cache.outputs.kind == 'niks3'
+        name: niks3
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        with:
+          substituters: ${{ secrets.NIX_CACHE_URL }}
+          public-keys: ${{ inputs.nix-cache-key }}
 
       - name: No database dump, Composer credentials or .env file in git
         run: |
@@ -188,10 +211,18 @@ jobs:
           read -ra override <<< "$NIX_OVERRIDE"
           vendor="$(nix build --no-link --print-out-paths "${override[@]}" .#vendor)"
           case "$KIND" in
-            cachix) cachix push "$NAME" "$vendor" ;;
-            attic) attic push "ci:$NAME" "$vendor" ;;
+            cachix) cachix push "$NAME" "$vendor"; echo "pushed $vendor" ;;
+            # The next step pushes it, from this file.
+            niks3) echo "$vendor" > "$RUNNER_TEMP/vendor-out" ;;
           esac
-          echo "pushed $vendor"
+
+      - if: steps.cache.outputs.write == 'true' && steps.cache.outputs.kind == 'niks3'
+        name: Push the vendor tree to the niks3 cache
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        with:
+          push: ${{ runner.temp }}/vendor-out
+          url: ${{ secrets.NIX_CACHE_URL }}
+          audience: ${{ steps.cache.outputs.audience }}
 
   smoke:
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON(inputs.smoke-runs-on) }}
@@ -230,13 +261,8 @@ jobs:
           case "$CACHE" in
             "") echo "kind=none" >> "$GITHUB_OUTPUT" ;;
             cachix:*) echo "kind=cachix" >> "$GITHUB_OUTPUT"; echo "name=${CACHE#cachix:}" >> "$GITHUB_OUTPUT" ;;
-            attic:*/*)
-              rest="${CACHE#attic:}"
-              echo "kind=attic" >> "$GITHUB_OUTPUT"
-              echo "endpoint=${rest%/*}" >> "$GITHUB_OUTPUT"
-              echo "name=${rest##*/}" >> "$GITHUB_OUTPUT"
-              ;;
-            *) echo "::error::nix-cache must be empty, cachix:<name> or attic:<endpoint>/<cache>, not $CACHE"; exit 1 ;;
+            niks3:https://?*) echo "kind=niks3" >> "$GITHUB_OUTPUT"; echo "audience=${CACHE#niks3:}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::nix-cache must be empty, cachix:<name> or niks3:<audience> (niks3:https://...), not $CACHE"; exit 1 ;;
           esac
           if [ -n "$CACHE" ] && [ "$RUNNER_ENVIRONMENT" != github-hosted ]; then
             mkdir -p "$RUNNER_TEMP/config"
@@ -255,18 +281,14 @@ jobs:
           authToken: ${{ secrets.NIX_CACHE_READ_TOKEN }}
           skipPush: true
 
-      - if: steps.cache.outputs.kind == 'attic'
-        name: attic
-        env:
-          TOKEN: ${{ secrets.NIX_CACHE_READ_TOKEN }}
-          ENDPOINT: ${{ steps.cache.outputs.endpoint }}
-          NAME: ${{ steps.cache.outputs.name }}
-        run: |
-          set -euo pipefail
-          attic="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/nixos-unstable#attic-client^out")/bin"
-          PATH="$attic:$PATH"
-          attic login ci "$ENDPOINT" ${TOKEN:+"$TOKEN"}
-          attic use "ci:$NAME"
+      # A niks3 cache: its URL and key, or, both empty, the site flake's nixConfig, which the
+      # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
+      - if: steps.cache.outputs.kind == 'niks3'
+        name: niks3
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        with:
+          substituters: ${{ secrets.NIX_CACHE_URL }}
+          public-keys: ${{ inputs.nix-cache-key }}
 
       - name: The site booted in a NixOS VM (checks.smoke)
         run: |
@@ -311,13 +333,8 @@ jobs:
           case "$CACHE" in
             "") echo "kind=none" >> "$GITHUB_OUTPUT" ;;
             cachix:*) echo "kind=cachix" >> "$GITHUB_OUTPUT"; echo "name=${CACHE#cachix:}" >> "$GITHUB_OUTPUT" ;;
-            attic:*/*)
-              rest="${CACHE#attic:}"
-              echo "kind=attic" >> "$GITHUB_OUTPUT"
-              echo "endpoint=${rest%/*}" >> "$GITHUB_OUTPUT"
-              echo "name=${rest##*/}" >> "$GITHUB_OUTPUT"
-              ;;
-            *) echo "::error::nix-cache must be empty, cachix:<name> or attic:<endpoint>/<cache>, not $CACHE"; exit 1 ;;
+            niks3:https://?*) echo "kind=niks3" >> "$GITHUB_OUTPUT"; echo "audience=${CACHE#niks3:}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::nix-cache must be empty, cachix:<name> or niks3:<audience> (niks3:https://...), not $CACHE"; exit 1 ;;
           esac
           if [ -n "$CACHE" ] && [ "$RUNNER_ENVIRONMENT" != github-hosted ]; then
             mkdir -p "$RUNNER_TEMP/config"
@@ -336,18 +353,14 @@ jobs:
           authToken: ${{ secrets.NIX_CACHE_READ_TOKEN }}
           skipPush: true
 
-      - if: steps.cache.outputs.kind == 'attic'
-        name: attic
-        env:
-          TOKEN: ${{ secrets.NIX_CACHE_READ_TOKEN }}
-          ENDPOINT: ${{ steps.cache.outputs.endpoint }}
-          NAME: ${{ steps.cache.outputs.name }}
-        run: |
-          set -euo pipefail
-          attic="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/nixos-unstable#attic-client^out")/bin"
-          PATH="$attic:$PATH"
-          attic login ci "$ENDPOINT" ${TOKEN:+"$TOKEN"}
-          attic use "ci:$NAME"
+      # A niks3 cache: its URL and key, or, both empty, the site flake's nixConfig, which the
+      # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
+      - if: steps.cache.outputs.kind == 'niks3'
+        name: niks3
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        with:
+          substituters: ${{ secrets.NIX_CACHE_URL }}
+          public-keys: ${{ inputs.nix-cache-key }}
 
       # What the change is compared with. A push to the integration branch: its previous head
       # (the parent when that is unknown). Every other run, a pull request, a push to a

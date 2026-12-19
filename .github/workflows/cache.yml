@@ -13,6 +13,13 @@ name: Binary cache
 #
 # Merged code publishes soon enough: the push to `main` and the nightly run both finish well before a
 # consumer's next update.
+#
+# When the repository has a niks3 cache of its own (a cluster's, nixos-cluster-orchestration), the same
+# builds are pushed there too, with the job's GitHub OIDC token, no secret: the repository variable
+# NIX_CACHE_AUDIENCE (its push audience, which `avc cache show` prints) turns the push on, the secret
+# NIX_CACHE_URL (its URL, a read credential) names it and the variable NIX_CACHE_KEY is its public key.
+# Unset, the job reads and publishes Cachix only. The cache's push rule takes the token only from
+# `main`'s pushes and nightly runs.
 on:
   push:
     branches: [main]
@@ -27,16 +34,13 @@ concurrency:
 
 permissions:
   contents: read
-  # magic-nix-cache scopes its GitHub Actions cache entries with this.
+  # magic-nix-cache scopes its GitHub Actions cache entries with this, and the niks3 push authenticates
+  # with it.
   id-token: write
 
 jobs:
   cache:
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","nixos"]') }}
-    # The installer's extra-conf only reaches GitHub-hosted runners; on the self-hosted
-    # NixOS runner (a trusted Nix user) the setting comes from NIX_CONFIG.
-    env:
-      NIX_CONFIG: accept-flake-config = true
     steps:
       - uses: actions/checkout@v7
 
@@ -49,6 +53,16 @@ jobs:
           determinate: false
           extra-conf: |
             accept-flake-config = true
+
+      # The installer's extra-conf only reaches GitHub-hosted runners; on the self-hosted NixOS runner
+      # (a trusted Nix user) accept-flake-config comes from NIX_CONFIG, which this action writes (so after
+      # the installer, and with no job-level NIX_CONFIG to shadow it). It also reads the niks3 cache when
+      # the repository has one (NIX_CACHE_URL, NIX_CACHE_KEY); both empty, only the flake's nixConfig.
+      - name: Read the caches
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        with:
+          substituters: ${{ secrets.NIX_CACHE_URL }}
+          public-keys: ${{ vars.NIX_CACHE_KEY }}
 
       # Backs /nix/store with the GitHub Actions cache. `use-flakehub: false`: this repo is not a
       # FlakeHub flake. Its post-build hook never pushes to Cachix; the explicit push below does.
@@ -121,3 +135,16 @@ jobs:
             exit 1
           fi
           xargs -r cachix push wordpress-nix < unsigned.txt
+
+      # The packages' closures to the niks3 cache (the action pushes closures, not only what Cachix
+      # lacks). Only `main`'s pushes and nightly runs, the ones the cache's push rule names, and only
+      # when NIX_CACHE_AUDIENCE is set; without NIX_CACHE_URL the action fails ("`push` needs `url`").
+      - name: Publish to the niks3 cache
+        if: >-
+          (github.event_name == 'push' || github.event_name == 'schedule')
+          && github.ref == 'refs/heads/main' && vars.NIX_CACHE_AUDIENCE != ''
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        with:
+          push: outputs.txt
+          url: ${{ secrets.NIX_CACHE_URL }}
+          audience: ${{ vars.NIX_CACHE_AUDIENCE }}

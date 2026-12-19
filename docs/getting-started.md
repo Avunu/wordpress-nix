@@ -4,7 +4,7 @@ description: "Scaffold a Bedrock site repository with wordpress-nix, with its CI
 nav_title: Getting started
 order: 1
 tags: [quick-start, bedrock]
-updated: 2026-11-24
+updated: 2026-12-15
 ---
 
 # Getting started
@@ -86,10 +86,13 @@ Then, once per repository (`wordpress-nix repo apply`, or by hand):
 
 - auto-merge on, squash merges only, secret scanning and push protection;
 - the `main` ruleset requiring `ci / flake`, `ci / smoke` and `ci / audit`;
-- the org secrets `APP_ID`, `APP_PRIVATE_KEY`, `WORDPRESS_NIX_CACHE_READ_TOKEN`
-  and `WORDFENCE_API_KEY` reaching the repository as **both** Actions and
-  Dependabot secrets, `WORDPRESS_NIX_CACHE_TOKEN` as an Actions secret, and the
-  `WORDPRESS_NIX_CACHE` variable.
+- the org secrets `APP_ID`, `APP_PRIVATE_KEY`, `WORDFENCE_API_KEY` and the
+  cache's read credential (`WORDPRESS_NIX_CACHE_URL` for a niks3 cache,
+  `WORDPRESS_NIX_CACHE_READ_TOKEN` for Cachix) reaching the repository as
+  **both** Actions and Dependabot secrets, `WORDPRESS_NIX_CACHE_TOKEN` (Cachix
+  only) as an Actions secret, and the `WORDPRESS_NIX_CACHE` variable (with
+  `WORDPRESS_NIX_CACHE_KEY` for a niks3 cache); see
+  [Secrets, variables, runners](production/site-ci.md#secrets-variables-runners).
 
 From here Dependabot opens grouped Composer PRs daily; each is relocked,
 checked and merged by the [pipeline](production/site-ci.md) with no one acting,
