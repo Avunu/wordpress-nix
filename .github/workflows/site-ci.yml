@@ -173,7 +173,7 @@ jobs:
       # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -218,7 +218,7 @@ jobs:
 
       - if: steps.cache.outputs.write == 'true' && steps.cache.outputs.kind == 'niks3'
         name: Push the vendor tree to the niks3 cache
-        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
         with:
           push: ${{ runner.temp }}/vendor-out
           url: ${{ secrets.NIX_CACHE_URL }}
@@ -285,7 +285,7 @@ jobs:
       # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -357,7 +357,7 @@ jobs:
       # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}

@@ -27,7 +27,7 @@ The mode comes from the target directory (the current directory when it holds a 
 | empty | `--init`: a new Bedrock site |
 | Bedrock plus a wordpress-nix flake | reconcile (a no-op when nothing drifted) |
 | classic WordPress (`wp-includes/version.php`, or plugins and themes under `wp-content/`) | migrate |
-| a v2 wordpress-nix site (its flake names `Avunu/wordpress`, code under `wp-content/`) | migrate; the old flake goes to the backup |
+| a v2 wordpress-nix site (its flake names `Avunu/wordpress` or `Avunu/wordpress-nix`, code under `wp-content/`) | migrate; the old flake goes to the backup |
 | a foreign `flake.nix` | exit 4 (`--force` writes `flake.nix.wordpress-nix`) |
 | multisite | exit 6 |
 

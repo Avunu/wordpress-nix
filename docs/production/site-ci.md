@@ -37,7 +37,7 @@ home-url = "https://example.org"
 ```
 
 `deployment@1.0` is wordpress-nix's built-in profile for a site, a deployment
-project in devops-nix's terms: everything `recommended` has except a
+project in nix-devops's terms: everything `recommended` has except a
 release flow. Its files:
 
 | File | Module | What |
@@ -204,7 +204,7 @@ only Actions secrets.
 ### The niks3 cache and `id-token: write`
 
 A niks3 cache takes no write token: `ci / flake` pushes the vendor tree with the
-job's GitHub OIDC token (devops-nix's `nix-cache` action), and the cache's push
+job's GitHub OIDC token (nix-devops's `nix-cache` action), and the cache's push
 rule accepts it only from the site repository's pushes to `main`. So site-ci's
 `flake` job asks for `id-token: write`, and GitHub refuses to start a reusable
 workflow whose jobs ask for more than the caller grants: the site's `ci.yml`

@@ -97,7 +97,7 @@ in
     { config, pkgs, ... }:
     let
       cfg = config.wordpress-nix;
-      base = inputs.devops-nix.lib;
+      base = inputs.nix-devops.lib;
 
       offset = portOffsetFor cfg.siteName;
       httpPort = if cfg.port != null then cfg.port else 8100 + offset;
@@ -149,7 +149,7 @@ in
 
       # The development-restore dumps the cluster's backups upload
       # (<prefix>/wordpress/<slug>/<stamp>.sql.gz). The layout ships with
-      # devops-nix; a pin from before it has none.
+      # nix-devops; a pin from before it has none.
       backupFetch =
         if base.backups ? layouts.wordpress then
           base.backups.fetch {
@@ -201,7 +201,7 @@ in
           exec =
             if backupFetch == null then
               ''
-                echo "wp restore: this wordpress-nix pins a devops-nix without lib.backups.layouts.wordpress" >&2
+                echo "wp restore: this wordpress-nix pins a nix-devops without lib.backups.layouts.wordpress" >&2
                 exit 1
               ''
             else
@@ -364,7 +364,7 @@ in
             };
           }
           // lib.optionalAttrs cfg.mailpit.enable {
-            # devops-nix's lib.mailpit.
+            # nix-devops's lib.mailpit.
             mailpit.exec = base.mailpit.command {
               inherit pkgs;
               database = "$DEVENV_STATE/mailpit.db";
