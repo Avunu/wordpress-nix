@@ -120,7 +120,7 @@
             "type": "string",
             "pattern": "^[A-Z_][A-Z0-9_]*$",
             "default": "WORDPRESS_NIX_CACHE",
-            "description": "The Actions variable holding the binary cache: cachix:<name> or attic:<endpoint>/<cache>."
+            "description": "The Actions variable holding the binary cache: cachix:<name> or niks3:<audience> (a niks3 cache's push audience). <variable>_KEY holds a niks3 cache's public key, and the secret WORDPRESS_NIX_CACHE_URL its URL."
           }
         }
       },

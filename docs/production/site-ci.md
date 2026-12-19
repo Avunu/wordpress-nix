@@ -4,7 +4,7 @@ description: "The three reusable workflows every site repository calls, what eac
 nav_title: Site CI
 order: 3
 tags: [ci, dependabot, production]
-updated: 2026-11-24
+updated: 2026-12-15
 ---
 
 # Site CI and the dependency pipeline
@@ -185,18 +185,47 @@ operator's: `composer update wp-plugin/<x>` and `nix run .#relock` on a
 ## Secrets, variables, runners
 
 Named per the frappe-nix contract. `wordpress-nix repo apply` provisions them;
-`APP_ID`, `APP_PRIVATE_KEY`, `WORDPRESS_NIX_CACHE_READ_TOKEN` and
-`WORDFENCE_API_KEY` are both **org Actions secrets and org Dependabot secrets**,
-scoped to `site-*` repositories: a run on Dependabot's own head sees only
-Dependabot secrets, a run on an App-pushed head only Actions secrets.
+`APP_ID`, `APP_PRIVATE_KEY`, `WORDPRESS_NIX_CACHE_READ_TOKEN`,
+`WORDPRESS_NIX_CACHE_URL` and `WORDFENCE_API_KEY` are both **org Actions
+secrets and org Dependabot secrets**, scoped to `site-*` repositories: a run on
+Dependabot's own head sees only Dependabot secrets, a run on an App-pushed head
+only Actions secrets.
 
 | Name | Kind | Used by |
 |---|---|---|
 | `APP_ID`, `APP_PRIVATE_KEY` (or the names `ci.github-app` gives; the ID may be an Actions variable) | secret (Actions + Dependabot) | relock-push, auto-merge, update-branches, site-merge; site-audit's cluster read |
-| `WORDPRESS_NIX_CACHE_READ_TOKEN` | secret (Actions + Dependabot) | every nix job |
-| `WORDPRESS_NIX_CACHE_TOKEN` | secret (Actions only) | `ci / flake` on a push to `main` |
+| `WORDPRESS_NIX_CACHE_READ_TOKEN` | secret (Actions + Dependabot), Cachix only | every nix job |
+| `WORDPRESS_NIX_CACHE_TOKEN` | secret (Actions only), Cachix only | `ci / flake` on a push to `main` |
+| `WORDPRESS_NIX_CACHE_URL` | secret (Actions + Dependabot), niks3 only | every nix job reads the cache at this URL, its read credential; `ci / flake` pushes to it on a push to `main`, and fails without it. Optional for reading when the site flake's `nixConfig` lists the cache |
 | `WORDFENCE_API_KEY` | secret (Actions + Dependabot), optional | `ci / audit`, `vulnerabilities` (as `wordpress-nix audit`'s `WORDPRESS_NIX_WORDFENCE_KEY`) |
-| `WORDPRESS_NIX_CACHE` | variable | `cachix:<name>` before the cluster is live, then `attic:<endpoint>/<cache>` |
+| `WORDPRESS_NIX_CACHE` | variable | `cachix:<name>` before the cluster is live, then `niks3:<audience>`, the cluster's niks3 cache's push audience (`avc cache show` prints it, e.g. `niks3:https://cache.example.com/acme`) |
+| `WORDPRESS_NIX_CACHE_KEY` | variable, niks3 only | the cache's public key, `<name>:<base64>`; optional when the site flake's `nixConfig` lists it |
+
+### The niks3 cache and `id-token: write`
+
+A niks3 cache takes no write token: `ci / flake` pushes the vendor tree with the
+job's GitHub OIDC token (devops-nix's `nix-cache` action), and the cache's push
+rule accepts it only from the site repository's pushes to `main`. So site-ci's
+`flake` job asks for `id-token: write`, and GitHub refuses to start a reusable
+workflow whose jobs ask for more than the caller grants: the site's `ci.yml`
+must grant it. `wordpress-nix sync` writes it; a hand-written caller needs:
+
+```yaml
+jobs:
+  ci:
+    permissions:
+      contents: read
+      id-token: write # site-ci's flake pushes to the niks3 cache with its OIDC token
+    uses: Avunu/wordpress-nix/.github/workflows/site-ci.yml@<sha> # vX.Y.Z
+```
+
+Reading needs no token. Every nix job sets `accept-flake-config`, so a site
+flake whose `nixConfig` lists the cache (`extra-substituters`,
+`extra-trusted-public-keys`) is read without `WORDPRESS_NIX_CACHE_URL` or
+`WORDPRESS_NIX_CACHE_KEY`; the URL is a read credential, so a public site
+repository keeps it in the secret instead. A self-hosted runner's Nix uses such
+a substituter only for a trusted user (`nix.settings.trusted-users`) or one its
+daemon lists in `trusted-substituters`.
 
 Runners are nixos-dev-host's org runners: `[self-hosted, nixos]` for the
 sandboxed checks and the audits, `[self-hosted, linux, x64, kvm]` for the smoke
@@ -207,7 +236,7 @@ VM. Never a production node. Every job that can hold the App's key runs on
 
 `Avunu/site-fixture` proves the pipeline before any real site depends on it. It
 holds no licensed code, and uses a private Cachix cache through
-`WORDPRESS_NIX_CACHE` until the cluster's Attic is live. Its content is the
+`WORDPRESS_NIX_CACHE` until the cluster's niks3 cache is live. Its content is the
 template's output:
 
 ```sh
