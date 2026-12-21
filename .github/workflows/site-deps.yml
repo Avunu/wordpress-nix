@@ -335,9 +335,7 @@ jobs:
           hardened: "true"
           source: ${{ inputs.wordpress-nix-repo }}
           project: py/wordpress_nix_tools
-          # Both names: a wordpress-nix revision locked before the nix-devops rename still names
-          # Avunu/devops-nix in its uv.lock.
-          git-sources: Avunu/nix-devops Avunu/devops-nix
+          git-sources: Avunu/nix-devops
           override: ${{ inputs.wordpress-nix-override && format('{0}/py/wordpress_nix_tools', inputs.wordpress-nix-override) || '' }}
           working-directory: .base
 
@@ -509,9 +507,7 @@ jobs:
           hardened: "true"
           source: ${{ inputs.wordpress-nix-repo }}
           project: py/wordpress_nix_tools
-          # Both names: a wordpress-nix revision locked before the nix-devops rename still names
-          # Avunu/devops-nix in its uv.lock.
-          git-sources: Avunu/nix-devops Avunu/devops-nix
+          git-sources: Avunu/nix-devops
           override: ${{ inputs.wordpress-nix-override && format('{0}/py/wordpress_nix_tools', inputs.wordpress-nix-override) || '' }}
 
       - if: steps.meta.outputs.package-ecosystem == 'composer' && needs.relock-plan.outputs.empty == 'true'
@@ -708,9 +704,7 @@ jobs:
           hardened: "true"
           source: ${{ inputs.wordpress-nix-repo }}
           project: py/wordpress_nix_tools
-          # Both names: a wordpress-nix revision locked before the nix-devops rename still names
-          # Avunu/devops-nix in its uv.lock.
-          git-sources: Avunu/nix-devops Avunu/devops-nix
+          git-sources: Avunu/nix-devops
           override: ${{ inputs.wordpress-nix-override && format('{0}/py/wordpress_nix_tools', inputs.wordpress-nix-override) || '' }}
 
       # The App's token when the caller passes one: the update it makes is a push that starts
