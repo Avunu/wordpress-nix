@@ -21,6 +21,6 @@ jobs:
   docs:
     permissions:
       contents: read # checkout
-    uses: Avunu/site-docs/.github/workflows/check-docs.yml@e96ad64f4a5b5e55c1e5c41bb7659438e94ac46b # v0.5.0
+    uses: Avunu/site-docs/.github/workflows/check-docs.yml@af2ca33751502c7a59b99629e40a492b3dc219ba # v0.6.0
     with:
       path: wordpress-nix
