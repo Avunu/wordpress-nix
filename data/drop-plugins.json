@@ -25,10 +25,6 @@
     "wp-cloudflare-page-cache": "page cache writing to wp-content; HTML caching is a Cloudflare Cache Rule",
     "redis-cache": "object-cache drop-in; the platform runs no Redis",
     "health-check": "troubleshooting mode installs a mu-plugin at run time",
-    "jwt-auth": {
-      "reason": "Avunu's jwt-auth fork collides with the wordpress.org slug; Access and two-factor replace it",
-      "onlyCollision": true
-    },
     "woo-update-manager": "WooCommerce.com updater; extensions are committed code",
     "gitium": "v2: wp-admin no longer commits code",
     "webp-express": "writes converted images and .htaccess into wp-content",

@@ -24,7 +24,7 @@ Author URI: https://avu.nu/
  *   WORDPRESS_NIX_MAIL_CATCHER              true: a non-production environment
  *                                           whose mail is caught (the dev shell's Mailpit)
  *   WC_LOG_HANDLER, S3_DIRECT_UPLOADS,      constants, when set and not yet defined
- *   DISABLE_WP_CRON
+ *   DISABLE_WP_CRON, JWT_AUTH_*
  *   WP_MAX_MEMORY_LIMIT                     admin and image requests' memory_limit
  */
 
@@ -72,15 +72,23 @@ function wp_platform_is_read_only(): bool {
  * config/application.php stays Bedrock's own, so the few constants plugins read
  * that Bedrock does not define come from the environment here. Each is read late
  * enough: DISABLE_WP_CRON in wp_cron(), WC_LOG_HANDLER when WooCommerce makes its
- * logger, S3_DIRECT_UPLOADS when wp-cloud-files enqueues its uploader.
+ * logger, S3_DIRECT_UPLOADS when wp-cloud-files enqueues its uploader, JWT_AUTH_*
+ * at plugins_loaded.
  */
-foreach ( array( 'DISABLE_WP_CRON', 'S3_DIRECT_UPLOADS' ) as $wp_platform_constant ) {
+foreach ( array( 'DISABLE_WP_CRON', 'S3_DIRECT_UPLOADS', 'JWT_AUTH_EXCLUSIVE', 'JWT_AUTH_NATIVE_LOGIN', 'JWT_AUTH_REQUIRE_VERIFIED_EMAIL' ) as $wp_platform_constant ) {
 	if ( ! defined( $wp_platform_constant ) && null !== wp_platform_env( $wp_platform_constant ) ) {
 		define( $wp_platform_constant, wp_platform_env_flag( $wp_platform_constant ) );
 	}
 }
-if ( ! defined( 'WC_LOG_HANDLER' ) && null !== wp_platform_env( 'WC_LOG_HANDLER' ) ) {
-	define( 'WC_LOG_HANDLER', wp_platform_env( 'WC_LOG_HANDLER' ) );
+foreach ( array( 'WC_LOG_HANDLER', 'JWT_AUTH_ISSUER', 'JWT_AUTH_CLIENT_ID', 'JWT_AUTH_CLIENT_SECRET', 'JWT_AUTH_PROVIDER_NAME', 'JWT_AUTH_REDIRECT' ) as $wp_platform_constant ) {
+	if ( ! defined( $wp_platform_constant ) && null !== wp_platform_env( $wp_platform_constant ) ) {
+		define( $wp_platform_constant, wp_platform_env( $wp_platform_constant ) );
+	}
+}
+// A preview's hostname is made with the preview, so no provider has it registered
+// as a callback: sign in there with a WordPress password.
+if ( ! defined( 'JWT_AUTH_NATIVE_LOGIN' ) && 'production' !== wp_get_environment_type() && wp_platform_env_flag( 'WORDPRESS_NIX_HOME_FROM_REQUEST' ) ) {
+	define( 'JWT_AUTH_NATIVE_LOGIN', true );
 }
 unset( $wp_platform_constant );
 
@@ -300,13 +308,32 @@ add_filter( 'dkpdf_mpdf_temp_dir', static fn(): string => untrailingslashit( get
  * filter is the plugin's own (verified against 0.10.0,
  * class-two-factor-core.php: two_factor_enabled_providers_for_user, applied with
  * the enabled list and the user ID; the Email provider is available to every user).
+ *
+ * Not where jwt-auth signs people in: it refuses every password, its provider has
+ * just verified the person (auth.avunu.io: a code sent to the same address), and it
+ * fires wp_login, so two-factor would ask for a second emailed code. With
+ * JWT_AUTH_NATIVE_LOGIN the passwords are back, and so is this.
  */
+
+/**
+ * Whether jwt-auth is active, configured, and not standing down for passwords. The
+ * class alone says nothing: Composer autoloads it whether or not the plugin is active.
+ *
+ * @return bool
+ */
+function wp_platform_federated_login(): bool {
+	return ( ( defined( 'JWT_AUTH_CLIENT_ID' ) && JWT_AUTH_CLIENT_ID ) || ( defined( 'JWT_AUTH_JWKS_URI' ) && JWT_AUTH_JWKS_URI ) )
+		&& in_array( 'jwt-auth/jwt-auth.php', (array) get_option( 'active_plugins', array() ), true )
+		&& class_exists( '\JwtAuth\Config' )
+		&& ! \JwtAuth\Config::nativeLogin();
+}
+
 if ( 'production' === wp_get_environment_type() ) {
 	add_filter(
 		'two_factor_enabled_providers_for_user',
 		static function ( $enabled, $user_id ) {
 			$enabled = is_array( $enabled ) ? $enabled : array();
-			if ( user_can( (int) $user_id, 'manage_options' ) && ! in_array( 'Two_Factor_Email', $enabled, true ) ) {
+			if ( ! wp_platform_federated_login() && user_can( (int) $user_id, 'manage_options' ) && ! in_array( 'Two_Factor_Email', $enabled, true ) ) {
 				$enabled[] = 'Two_Factor_Email';
 			}
 			return $enabled;

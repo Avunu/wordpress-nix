@@ -38,7 +38,7 @@ Environment: `WORDPRESS_NIX_CLOUDFLARE_TOKEN` (the multi-account provisioning to
 
 | Command | Does |
 |---|---|
-| `edge provision <slug> --domain D [--cluster C] [--access --access-emails E]` | In the zone's account: the tunnel `<cluster>-<slug>` (found or created; its credentials printed as `<slug>-cf/cloudflared`), the proxied `staging.<domain>` CNAME, the login rate limit and an `xmlrpc.php` block, the static-asset Cache Rule and the anonymous-HTML Cache Rule (disabled until cutover), and path-scoped Access with its bypasses. Refuses a zone not in a full setup. |
+| `edge provision <slug> --domain D [--cluster C] [--access --access-emails E]` | In the zone's account: the tunnel `<cluster>-<slug>` (found or created; its credentials printed as `<slug>-cf/cloudflared`), the proxied `staging.<domain>` CNAME, a Managed Challenge on `wp-login.php` and an `xmlrpc.php` block (WAF custom rules, which every plan has), the static-asset Cache Rule and the anonymous-HTML Cache Rule (disabled until cutover), and path-scoped Access with its bypasses. Refuses a zone not in a full setup. |
 
 ## repo adopt
 
@@ -48,7 +48,7 @@ Environment: `WORDPRESS_NIX_CLOUDFLARE_TOKEN` (the multi-account provisioning to
 
 | Command | Does |
 |---|---|
-| `site import <slug> --dump F [--files T] --home URL [--replace] [--node N]` | On the node running `app-<slug>`: refuses an installed site without `--replace` (which runs `cluster-backup` first); streams the dump into `wp db import -` and the tarball into the uploads volume; confirms no executable object; rewrites URLs to `--home`; deactivates `dropPlugins`; forces Woo's download method; resets privileged passwords (no email on staging); `wp core update-db`, `wp rewrite flush`. |
+| `site import <slug> --dump F [--files T] --home URL [--replace] [--node N]` | On the node running `app-<slug>`: refuses an installed site without `--replace` (which runs `cluster-backup` first); streams the dump into `wp db import -` and the tarball into the uploads volume; confirms no executable object; rewrites URLs to `--home`; deactivates `dropPlugins`; activates `two-factor`, `wp-cloud-files` and `jwt-auth` where the site has them; forces Woo's download method; resets privileged passwords (no email on staging, or where jwt-auth replaces passwords); `wp core update-db`, `wp rewrite flush`. |
 | `site status [<slug>] [--domain D] [--json]` | HTTP on the apex, `staging.` and `media.`; DNS; the tunnel's health; the cutover record. |
 | `verify <slug> --against HOST --path P [--via-socket] [--delta-since TS]` | Row counts per table (exact for content and plugin tables; `options` without transients and `usermeta` reported only, since `db audit --strip` changes them), new administrators, `wp-cloud-files status` and `verify --sample=200`, `verify-wp-checksums`, the HTTP posture (§7.3); `--via-socket` before the flip. `--delta-since` lists the rows legacy gained after the pull (posts, comments, and Fluent Forms submissions and Give donations where the site has them). |
 | `cutover <slug> --domain D [--rollback]` | Snapshot (DNS, Page/Cache/Transform rules, APO) to `cutover-<slug>.json`, disable the legacy HTML caching and APO, enable `wordpress-nix-html-cache`, CNAME the apex and `www` to the tunnel, purge. `--rollback` restores the snapshot exactly and purges. |

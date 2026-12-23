@@ -18,7 +18,7 @@
 #
 # The install covers: pristine and modified wordpress.org plugins, a modified
 # wordpress.org theme (the parent of the active child theme), a premium plugin with
-# `Update URI: false`, the jwt-auth fork collision, a version missing from the
+# `Update URI: false`, Avunu's jwt-auth under a wordpress.org slug, a version missing from the
 # registry, an inactive plugin, active-but-missing plugins (mainwp-child, dropped;
 # ghost-plugin, missing-code), WPCodeBox2 with its functionality plugin and the
 # uploads/wpcodebox stub, xCloud mu-plugins, object-cache.php and advanced-cache.php,
