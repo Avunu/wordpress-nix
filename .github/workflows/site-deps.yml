@@ -241,7 +241,7 @@ jobs:
       # NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@b5a5943a398f1a8282f847064a827c6078b34d34 # v1.17.1
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
