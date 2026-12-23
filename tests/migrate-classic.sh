@@ -59,7 +59,7 @@ done
 echo "── dry run and the blocked plan ─────────────────────────────"
 before="$(cd "$ROOT/dry" && git status --porcelain && find . -path ./.git -prune -o -type f -print | sort | md5sum)"
 exits 0 "$ROOT/dry" --migrate --dry-run --name fixture
-check "the plan shows the jwt-auth fork dropped" grep -q 'plugin/jwt-auth .*DROP' "$ROOT/last.log"
+check "the plan takes Avunu's jwt-auth from Packagist" grep -q 'plugin/jwt-auth .*avunu/jwt-auth' "$ROOT/last.log"
 check "the plan flags modified-plugin" grep -q 'modified-plugin.*\[modified\]' "$ROOT/last.log"
 check "the plan flags ghost-plugin missing-code" grep -q 'ghost-plugin.*missing-code' "$ROOT/last.log"
 check "the plan drops mainwp-child (active, absent)" grep -q 'plugin/mainwp-child .*DROP' "$ROOT/last.log"
@@ -92,6 +92,7 @@ check_eq "the template's theme dropped" absent "$(req wp-theme/twentytwentyfive)
 check_eq "config.platform.php" 8.4 "$(jq -r .config.platform.php composer.json)"
 check_eq "the only guard" '["wp-plugin/*","wp-theme/*"]' "$(jq -c '.repositories[] | select(.name == "wp-packages") | .only' composer.json)"
 check_eq "the name" avunu/site-fixture "$(jq -r .name composer.json)"
+check_eq "jwt-auth is required" "^4.3" "$(jq -r '.require["avunu/jwt-auth"]' composer.json)"
 for d in plugins/premium-plugin plugins/unregistered-plugin plugins/wpcodebox2 plugins/wpcodebox_functionality_plugin \
   themes/fixture-child themes/fixture-parent mu-plugins/custom-mu.php; do
   check "committed: web/app/$d" test -e "web/app/$d"
@@ -104,11 +105,11 @@ check_eq "developmentOnlyPlugins" '[ "wpcodebox2" ]' "$(sed -n 's/.*developmentO
 check "flake.nix names the site" grep -q 'name = "fixture";' flake.nix
 check "flake.nix sets the active theme" grep -q 'activeTheme = "fixture-child";' flake.nix
 check_eq "dbPrefix" wpx_ "$(jq -r .dbPrefix .github/wordpress-nix.json)"
-check_eq "dropPlugins" '["ghost-plugin","jwt-auth","mainwp-child"]' "$(jq -c .dropPlugins .github/wordpress-nix.json)"
+check_eq "dropPlugins" '["ghost-plugin","mainwp-child"]' "$(jq -c .dropPlugins .github/wordpress-nix.json)"
 check_eq "home" https://fixture.example "$(jq -r .home .github/wordpress-nix.json)"
 # The same facts in wordpress-nix.toml, which `wordpress-nix sync` renders that file from.
 check_eq "toml home-url" 'home-url = "https://fixture.example"' "$(grep '^home-url' wordpress-nix.toml)"
-check_eq "toml drop-plugins" 'drop-plugins = ["ghost-plugin", "jwt-auth", "mainwp-child"]' "$(grep '^drop-plugins' wordpress-nix.toml)"
+check_eq "toml drop-plugins" 'drop-plugins = ["ghost-plugin", "mainwp-child"]' "$(grep '^drop-plugins' wordpress-nix.toml)"
 check ".env.example carries DB_PREFIX" grep -q "^DB_PREFIX='wpx_'" .env.example
 check_eq "nix/vendor-hash seeded with lib.fakeHash (--skip-lock)" "$FAKE_HASH" "$(cat nix/vendor-hash)"
 
@@ -121,7 +122,7 @@ check "the backup is ignored" git check-ignore -q .wordpress-nix-backup/plan.jso
 echo "── the backup is complete ───────────────────────────────────"
 B=.wordpress-nix-backup/legacy
 for f in wp-config.php backup.sql robots.txt wp-includes/version.php wp-admin/index.php \
-  wp-content/object-cache.php wp-content/advanced-cache.php wp-content/plugins/jwt-auth/jwt-auth.php \
+  wp-content/object-cache.php wp-content/advanced-cache.php \
   wp-content/plugins/inactive-plugin wp-content/plugins/cart-cache.bak wp-content/themes/spare-theme \
   wp-content/mu-plugins/xcloud-auto-login.php wp-content/mu-plugins/platform-environment.php \
   wp-content/uploads/x.php wp-content/uploads/cwicly/css/cc-post-1.css wp-content/uploads/wpcodebox/index.php \

@@ -7,8 +7,9 @@ tunnel in the zone's account):
   here (no ``cloudflared login``); its id and credentials JSON are printed as the
   ``<slug>-cf/cloudflared`` fragment ``avc secrets provision`` takes;
 - the proxied ``staging.<domain>`` CNAME to it;
-- the WAF login rate limit (``/wp/wp-login.php``, ``/wp-login.php``) and an
-  ``xmlrpc.php`` block;
+- the WAF custom rules: a Managed Challenge on ``wp-login.php`` and an ``xmlrpc.php``
+  block. Not a rate limit: a Free zone has one such rule, matching on the path only,
+  with a 10-second period and a 10-second block;
 - the Cache Rules: long TTLs on ``/app/themes/*``, ``/app/plugins/*`` and
   ``/wp/wp-includes/*``, and anonymous HTML with a cookie bypass, created
   *disabled* (the zone still serves the legacy site; ``cutover`` enables it);
@@ -29,7 +30,7 @@ import sys
 
 from wordpress_nix_tools.common.cloudflare import Cloudflare, CloudflareError, Zone
 
-REF_RATELIMIT = "wordpress-nix-login-ratelimit"
+REF_LOGIN = "wordpress-nix-login-challenge"
 REF_XMLRPC = "wordpress-nix-xmlrpc"
 REF_STATIC = "wordpress-nix-static-cache"
 REF_HTML = "wordpress-nix-html-cache"
@@ -70,25 +71,19 @@ def hosts_expr(domain: str) -> str:
 
 def desired_rules(domain: str) -> dict[str, list[dict]]:
     hosts = hosts_expr(domain)
-    login = '(http.request.uri.path in {"/wp/wp-login.php" "/wp-login.php"} and http.request.method eq "POST")'
     no_cookie = " and ".join(f'not http.cookie contains "{c}"' for c in BYPASS_COOKIES)
     return {
-        "http_ratelimit": [
-            {
-                "ref": REF_RATELIMIT,
-                "description": "wordpress-nix: login rate limit",
-                "expression": f"({hosts}) and {login}",
-                "action": "block",
-                "ratelimit": {
-                    "characteristics": ["ip.src", "cf.colo.id"],
-                    "period": 60,
-                    "requests_per_period": 10,
-                    "mitigation_timeout": 600,
-                },
-                "enabled": True,
-            }
-        ],
         "http_request_firewall_custom": [
+            {
+                # Every method and action: a browser clears the challenge on the page
+                # and then posts, and an exception by query string could be forged
+                # (WordPress reads the action from the body first).
+                "ref": REF_LOGIN,
+                "description": "wordpress-nix: login challenge",
+                "expression": f'({hosts}) and http.request.uri.path contains "wp-login.php"',
+                "action": "managed_challenge",
+                "enabled": True,
+            },
             {
                 "ref": REF_XMLRPC,
                 "description": "wordpress-nix: xmlrpc.php is not served",

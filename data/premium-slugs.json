@@ -38,6 +38,11 @@
   "avunu": {
     "wp-cloud-files": "avunu/wp-cloud-files",
     "cloudflare-email": "avunu/cloudflare-email",
-    "gutenberg-downgrade": "avunu/gutenberg-downgrade"
+    "gutenberg-downgrade": "avunu/gutenberg-downgrade",
+    "jwt-auth": {
+      "package": "avunu/jwt-auth",
+      "constraint": "^4.3",
+      "authorless": true
+    }
   }
 }

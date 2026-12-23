@@ -85,6 +85,32 @@ def test_import_replace_backs_up_and_emails_at_production(tmp_path):
     assert "--skip-email" not in r.ran("reset-password")[0]
 
 
+def test_import_sends_no_password_email_where_jwt_auth_signs_in(tmp_path):
+    r = (
+        Recorder()
+        .on("core is-installed", rc=0)
+        .on("information_schema", out="0\t0\t0\t0\n")
+        .on("user list", out="1\n")
+        .on("wp_platform_federated_login", out="yes")
+    )
+    rc = importer.run_import(
+        Container("fine", "n1", runner=r),
+        import_args(tmp_path, replace=True, home="https://fine.example"),
+        SITE,
+        log=lambda m: None,
+    )
+    assert rc == 0
+    assert "--skip-email" in r.ran("reset-password")[0]
+
+
+def test_import_activates_what_the_conversion_added(tmp_path):
+    r = Recorder().on("core is-installed", rc=1).on("information_schema", out="0\t0\t0\t0\n")
+    site = {"home": "https://fine.example", "dropPlugins": ["wp-cloud-files"]}
+    assert importer.run_import(Container("fine", "n1", runner=r), import_args(tmp_path), site, log=lambda m: None) == 0
+    (ran,) = r.ran("activate_plugin(")
+    assert "two-factor" in ran and "jwt-auth" in ran and "wp-cloud-files" not in ran
+
+
 def test_import_refuses_executables(tmp_path):
     r = Recorder().on("core is-installed", rc=1).on("information_schema", out="1\t0\t0\t0\n")
     rc = importer.run_import(Container("fine", "n1", runner=r), import_args(tmp_path), SITE, log=lambda m: None)

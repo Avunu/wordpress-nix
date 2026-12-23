@@ -83,11 +83,10 @@ def test_author_matches():
     assert classify.author_matches("", "Anyone")
 
 
-def test_drop_reason_only_collision():
+def test_drop_reason():
     assert data.drop_reason("mainwp-child")
     assert data.drop_reason("xcloud-anything")
     assert data.drop_reason("jwt-auth") is None
-    assert data.drop_reason("jwt-auth", collision=True)
 
 
 def test_gitignore_block_is_derived_and_idempotent(tmp_path):
@@ -287,11 +286,20 @@ def test_a_code_change_is_still_a_modification(tmp_path, repo):
     assert item.has("modified")
 
 
-def test_an_authorless_fork_at_an_unreleased_version_collides_and_drops(tmp_path, repo):
-    item = _plugin(tmp_path, "<?php // the fork", name="jwt-auth", version="4.2.2", author=None)
-    classify.classify_item(run_for(tmp_path, repo), item, _Catalog("Bagus", {"jwt-auth.php": "0" * 64}))
+def test_an_authorless_fork_at_an_unreleased_version_collides(tmp_path, repo):
+    item = _plugin(tmp_path, "<?php // the fork", name="some-fork", version="4.2.2", author=None)
+    classify.classify_item(run_for(tmp_path, repo), item, _Catalog("Bagus", {"some-fork.php": "0" * 64}))
     assert item.has("collision")
-    assert item.disp == "drop"
+    assert item.disp == "commit"
+
+
+def test_avunus_jwt_auth_is_its_package_and_wordpress_orgs_is_not(tmp_path, repo):
+    ours = _plugin(tmp_path / "a", "<?php // ours", name="jwt-auth", version="4.2.2", author=None)
+    classify.classify_item(run_for(tmp_path / "a", repo), ours, _Catalog("Bagus", {"jwt-auth.php": "0" * 64}))
+    assert (ours.disp, ours.package, ours.constraint) == ("avunu", "avunu/jwt-auth", "^4.3")
+    theirs = _plugin(tmp_path / "b", "<?php // theirs", name="jwt-auth", version="3.0.3", author="Bagus")
+    classify.classify_item(run_for(tmp_path / "b", repo), theirs, _Catalog("Bagus", {"jwt-auth.php": "0" * 64}))
+    assert theirs.disp != "avunu"
 
 
 def test_a_development_only_plugin_without_its_companion_warns():

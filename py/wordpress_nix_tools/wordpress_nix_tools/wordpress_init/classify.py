@@ -139,7 +139,9 @@ def _wporg_update_uri(uri: str) -> bool:
 
 
 def _avunu_package(item: Item, catalog: wporg.Catalog) -> tuple[str, str] | None:
-    """(package, constraint) when the directory and its header are Avunu's."""
+    """(package, constraint) when the directory and its header are Avunu's. An
+    ``authorless`` entry's releases named no author, while wordpress.org's plugin of
+    the same slug does (jwt-auth before 4.3)."""
     table = data.load("premium-slugs").get("avunu", {})
     entry = table.get(item.name)
     package = entry.get("package") if isinstance(entry, dict) else entry
@@ -149,7 +151,8 @@ def _avunu_package(item: Item, catalog: wporg.Catalog) -> tuple[str, str] | None
     if not package:
         return None
     blob = " ".join(item.header.get(k, "") for k in ("Author", "Plugin URI", "Update URI", "Theme URI"))
-    if "avunu" not in blob.lower():
+    unnamed = isinstance(entry, dict) and entry.get("authorless") and not item.header.get("Author", "").strip()
+    if "avunu" not in blob.lower() and not unnamed:
         return None
     if not constraint:
         parts = item.version.split(".")
@@ -257,16 +260,12 @@ def classify_item(st: Run, item: Item, catalog: wporg.Catalog) -> None:
         item.disp, item.reason = "commit", "closed on wordpress.org"
         return
     if _collides(item, info, catalog, st):
-        reason = data.drop_reason(slug, collision=True)
         item.flag(
             "collision",
             f"the slug is wordpress.org's ({info.author or '?'}), this copy's author is "
             f"{item.header.get('Author', '?')!r}",
         )
-        if reason and not kept:
-            item.disp, item.reason = "drop", reason
-        else:
-            item.disp, item.reason = "commit", "a different plugin under a wordpress.org slug"
+        item.disp, item.reason = "commit", "a different plugin under a wordpress.org slug"
         return
 
     registry = catalog.registry(item.kind, slug)

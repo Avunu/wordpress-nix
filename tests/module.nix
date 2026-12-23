@@ -251,6 +251,18 @@ pkgs.testers.runNixOSTest {
         assert php('echo get_class(Two_Factor_Core::get_primary_provider_for_user(1));') == "Two_Factor_Email"
         wp("user create sub sub@example.com --role=subscriber --user_pass=sub_pw_123")
         assert php('var_export(Two_Factor_Core::is_user_using_two_factor(get_user_by("login", "sub")->ID));') == "false"
+        # Not where jwt-auth signs people in; back when it stands down, and nothing
+        # changes for a plugin that is installed and not active.
+        jwt = (
+            'define("JWT_AUTH_CLIENT_ID", "test");'
+            'eval("namespace JwtAuth; class Config { static function nativeLogin() { return %s; } }");'
+            '%s'
+            'var_export(Two_Factor_Core::is_user_using_two_factor(1));'
+        )
+        active = 'add_filter("option_active_plugins", fn($p) => array_merge($p, ["jwt-auth/jwt-auth.php"]));'
+        assert php(jwt % ("false", active)) == "false"
+        assert php(jwt % ("true", active)) == "true"
+        assert php(jwt % ("false", "")) == "true"
         assert php("var_export(wp_is_application_passwords_available());") == "false"
         # No update checks: the transients are answered locally, core's checks
         # are unhooked, and one started anyway never leaves.

@@ -102,7 +102,12 @@ def test_edge_provision_is_idempotent(fake):
     cache = fake.rulesets[(zid, "http_request_cache_settings")]
     assert [r.get("ref") for r in cache] == ["xcloud-html", edge.REF_STATIC, edge.REF_HTML]
     assert next(r for r in cache if r["ref"] == edge.REF_HTML)["enabled"] is False
-    assert fake.rulesets[(zid, "http_ratelimit")][0]["ref"] == edge.REF_RATELIMIT
+    waf = [r for r in fake.rulesets[(zid, "http_request_firewall_custom")] if r.get("ref", "").startswith("wordpress-nix")]
+    assert [(r["ref"], r["action"]) for r in waf] == [
+        (edge.REF_LOGIN, "managed_challenge"),
+        (edge.REF_XMLRPC, "block"),
+    ]
+    assert (zid, "http_ratelimit") not in fake.rulesets
     assert len(fake.access["client-acct"]) == 1 + len(edge.ACCESS_BYPASS)
     writes = len([c for c in fake.calls if c[0] != "GET"])
     again = edge.provision(cf, "fine", "fine.example", cluster="ovh-01", access=True, emails=["@avunu.com"], **QUIET)

@@ -61,16 +61,13 @@ def match_table(name: str, exact: dict, patterns: dict) -> Any:
     return None
 
 
-def drop_reason(slug: str, *, collision: bool = False) -> str | None:
-    """Why the drop list drops ``slug``, or None. An entry with ``onlyCollision`` (the
-    jwt-auth fork) drops only a copy that is not the wordpress.org plugin."""
+def drop_reason(slug: str) -> str | None:
+    """Why the drop list drops ``slug``, or None."""
     table = load("drop-plugins")
     entry = match_table(slug, table.get("plugins", {}), table.get("patterns", {}))
     if entry is None:
         return None
     if isinstance(entry, dict):
-        if entry.get("onlyCollision") and not collision:
-            return None
         return entry.get("reason", "on the drop list")
     return str(entry)
 

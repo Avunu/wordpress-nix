@@ -8,10 +8,12 @@
    ``tar -xz -C /var/lib/wordpress/uploads`` (``--files``), as ``wordpress``.
 4. Confirms the database carries no trigger, routine, event or view.
 5. The §4.9 rewrite to ``--home``; deactivates ``dropPlugins``
-   (``.github/wordpress-nix.json``), even those whose files are gone;
+   (``.github/wordpress-nix.json``), even those whose files are gone; activates the
+   plugins the conversion added (``PLATFORM_PLUGINS``), which the legacy database
+   does not list;
    ``woocommerce_file_download_method = force`` on a Woo site; resets every
    administrator's and editor's password (staging: ``--skip-email``; at the
-   production home: with the email); ``wp core update-db``, ``wp rewrite flush``.
+   production home: with the email, unless jwt-auth replaces passwords); ``wp core update-db``, ``wp rewrite flush``.
 
 No temporary file is left on the node; rerunning with ``--replace`` is the same.
 """
@@ -25,6 +27,13 @@ from wordpress_nix_tools.site.node import Container, NodeError, find_node
 from wordpress_nix_tools.site.site_json import site_home
 
 UPLOADS = "/var/lib/wordpress/uploads"
+
+# What the conversion adds to composer.json, so a legacy database may not list it as
+# active: without this it would be installed and never run.
+PLATFORM_PLUGINS = ("two-factor", "wp-cloud-files", "jwt-auth")
+
+# platform-environment.php's answer: does jwt-auth sign people in here?
+FEDERATED_PHP = "echo function_exists('wp_platform_federated_login') && wp_platform_federated_login() ? 'yes' : 'no';"
 
 NO_EXECUTABLES_SQL = (
     "SELECT "
@@ -46,6 +55,20 @@ def deactivate_php(names: list[str]) -> str:
         " return in_array(explode('/', $p)[0], $drop, true); }));"
         "if ($off) { deactivate_plugins($off, true); }"
         'echo implode("\\n", $off);'
+    )
+
+
+def activate_php(names: list[str]) -> str:
+    """PHP for ``wp eval``: activate each of NAMES that is installed and not active."""
+    listed = json.dumps(list(names))
+    return (
+        "require_once ABSPATH . 'wp-admin/includes/plugin.php';"
+        f"$names = json_decode('{listed}', true);"
+        "foreach (array_keys(get_plugins()) as $file) {"
+        " if (!in_array(dirname($file), $names, true) || is_plugin_active($file)) { continue; }"
+        " $error = activate_plugin($file);"
+        ' if (is_wp_error($error)) { fwrite(STDERR, "$file: " . $error->get_error_message()); exit(1); }'
+        ' echo $file, "\\n"; }'
     )
 
 
@@ -104,6 +127,11 @@ def run_import(c: Container, args, site: dict, log=print) -> int:
             log(f"site import: deactivating dropPlugins failed: {err.strip()}")
             return 1
         log(f"deactivated: {', '.join(out.split()) or 'none active'}")
+    rc, out, err = c.wp(["eval", activate_php([p for p in PLATFORM_PLUGINS if p not in drops])])
+    if rc != 0:
+        log(f"site import: activating the platform's plugins failed: {err.strip()}")
+        return 1
+    log(f"activated: {', '.join(out.split()) or 'none needed'}")
     if site.get("woocommerce"):
         c.wp(["option", "update", "woocommerce_file_download_method", "force"])
         log("woocommerce_file_download_method = force")
@@ -113,13 +141,16 @@ def run_import(c: Container, args, site: dict, log=print) -> int:
     ids = out.split()
     if ids:
         argv = ["user", "reset-password", *ids]
-        if not production:
+        _, out, _ = c.wp(["eval", FEDERATED_PHP])
+        federated = out.strip() == "yes"
+        if federated or not production:
             argv.append("--skip-email")
         rc, _, err = c.wp(argv)
         if rc != 0:
             log(f"site import: resetting privileged passwords failed: {err.strip()}")
             return 1
-        log(f"reset {len(ids)} privileged password(s){' (emailed)' if production else ' (no email: staging)'}")
+        why = " (no email: jwt-auth)" if federated else " (emailed)" if production else " (no email: staging)"
+        log(f"reset {len(ids)} privileged password(s){why}")
 
     for argv in (["core", "update-db"], ["rewrite", "flush"]):
         rc, _, err = c.wp(argv)

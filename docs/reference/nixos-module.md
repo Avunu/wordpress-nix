@@ -171,7 +171,16 @@ address from `CF-Connecting-IP` and the scheme from `X-Forwarded-Proto` (a
   plugin's `two_factor_enabled_providers_for_user` filter. Verified against
   two-factor 0.10.0: the filter is applied with the enabled list and the user
   ID, `two_factor_primary_provider_for_user` and `two_factor_providers` exist
-  as well, and the Email provider is available to every user.
+  as well, and the Email provider is available to every user. Not where jwt-auth
+  signs people in: its provider has just verified them.
+- **Sign-in through auth.avunu.io:** with `avunu/jwt-auth` in `composer.json` and
+  `JWT_AUTH_ISSUER` and `JWT_AUTH_CLIENT_ID` in `settings`, WordPress refuses every
+  password and sends sign-ins to the provider, which emails a code. The
+  `JWT_AUTH_*` settings become the plugin's constants; `JWT_AUTH_EXCLUSIVE=true`
+  also removes the password forms. **When the provider is down**, set
+  `JWT_AUTH_NATIVE_LOGIN=true` and redeploy: passwords (reset one with `wp user
+  update <id> --user_pass=…`) and administrators' two-factor are back. A preview
+  does this by itself, since no provider knows its hostname.
 - **PDF temp files in /tmp:** dk-pdf's mPDF `tempDir` through
   `dkpdf_mpdf_temp_dir` (checked against dk-pdf 2.3.1). give-pdf-receipts 3.3.0
   needs nothing: its TCPDF caches in `sys_get_temp_dir()`, and its export
