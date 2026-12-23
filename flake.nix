@@ -15,7 +15,7 @@
     # `bedrock-template` check holds them to this tag. Dependabot's nix
     # ecosystem bumps it here, and nowhere else.
     bedrock = {
-      url = "github:roots/bedrock/1.31.9";
+      url = "github:roots/bedrock/1.32.0";
       flake = false;
     };
 
