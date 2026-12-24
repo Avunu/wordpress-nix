@@ -9,10 +9,14 @@
   # cache.nixos.org lacks. Nix only honours a flake's own nixConfig.
   nixConfig = {
     extra-substituters = [
+      "https://cache.avunu.io/wordpress-nix"
+      "https://cache.avunu.io/nix-devops"
       "https://devenv.cachix.org"
       "https://wordpress-nix.cachix.org"
     ];
     extra-trusted-public-keys = [
+      "wordpress-nix-1:EToVf3ThLFVzlmNra8y1RvxkDG3yiTdnEZYtIiyUe+E="
+      "nix-devops-1:yB/UIHsKLQXLTkDUo+pIbsDj1R9gpKsjqVpR7ZHu1gE="
       "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
       "wordpress-nix.cachix.org-1:CYaSELCIUp9U26Ko+ajzE7M+l/dtiG5hBLEtvFXLUeA="
     ];
