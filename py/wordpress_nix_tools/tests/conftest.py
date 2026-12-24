@@ -68,5 +68,5 @@ def site(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def bedrock_lock() -> dict:
-    """The template's lock: stock Bedrock 1.31.9, core 7.1.5, two-factor, twentytwentyfive."""
+    """The template's lock: stock Bedrock 1.32.0, core 7.2, two-factor, ipsum."""
     return json.loads((REPO / "templates/bedrock-site/composer.lock").read_text())

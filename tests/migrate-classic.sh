@@ -88,7 +88,7 @@ check_eq "pristine plugin → wp-plugin/ at its exact version" 1.0.0 "$(req wp-p
 check_eq "modified plugin, replace → wp-plugin/" 2.0.0 "$(req wp-plugin/modified-plugin)"
 check_eq "two-factor added" "^0.10" "$(req wp-plugin/two-factor)"
 check_eq "inactive plugin not required" absent "$(req wp-plugin/inactive-plugin)"
-check_eq "the template's theme dropped" absent "$(req wp-theme/twentytwentyfive)"
+check_eq "the template's theme dropped" absent "$(req wp-theme/ipsum)"
 check_eq "config.platform.php" 8.4 "$(jq -r .config.platform.php composer.json)"
 check_eq "the only guard" '["wp-plugin/*","wp-theme/*"]' "$(jq -c '.repositories[] | select(.name == "wp-packages") | .only' composer.json)"
 check_eq "the name" avunu/site-fixture "$(jq -r .name composer.json)"

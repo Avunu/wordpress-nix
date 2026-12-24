@@ -62,7 +62,7 @@ after any change to `wordpress-nix.toml`; `sync --check` reports drift.
 ## 3. Plugins, themes, core
 
 ```sh
-nix run .#composer -- require --no-install wp-plugin/two-factor wp-theme/twentytwentyfive
+nix run .#composer -- require --no-install wp-plugin/two-factor wp-theme/ipsum
 nix run .#relock                 # nix/vendor-hash follows composer.lock
 nix build                        # result/web is the document root
 nix flake check --no-pure-eval   # composer-validate, vendor-hash, build, smoke (KVM)

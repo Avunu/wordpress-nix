@@ -45,7 +45,7 @@ def render_flake(text: str, st: Run) -> str:
         (r'php = "php84";', f"php = {json.dumps(st.php)};"),
         (r"productionOnlyPlugins = \[ \];", f"productionOnlyPlugins = {nix_list(st.production_only)};"),
         (r"developmentOnlyPlugins = \[ \];", f"developmentOnlyPlugins = {nix_list(st.development_only)};"),
-        (r'activeTheme = "twentytwentyfive";', f"activeTheme = {theme};"),
+        (r'activeTheme = "ipsum";', f"activeTheme = {theme};"),
     )
     for pattern, value in subs:
         text = re.sub(pattern, lambda _m, v=value: v, text, count=1)

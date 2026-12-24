@@ -3,7 +3,7 @@
 # Run: nix build .#checks.<system>.module -L   (needs KVM)
 #
 # The site is templates/bedrock-site built by lib.mkBedrockSite: stock Bedrock,
-# real core, two-factor and twentytwentyfive from its composer.lock. Its vendor
+# real core, two-factor and ipsum from its composer.lock. Its vendor
 # tree is a fixed-output derivation fetched from Composer's registries, so a
 # build without a substituter needs the network (the sandbox allows that to an
 # FOD). One test-only mu-plugin is injected (tests/fixtures/module-probe.php).

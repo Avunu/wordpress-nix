@@ -1,5 +1,5 @@
 # lib/mk-bedrock-site.nix over tests/fixtures/bedrock-site: stock Bedrock
-# 1.31.9 whose composer.lock resolves from a local Composer `artifact`
+# 1.32.0 whose composer.lock resolves from a local Composer `artifact`
 # repository (tests/fixtures/bedrock-site/artifacts, make-artifacts.py), so
 # nothing here reaches the network. The two Composer plugins and the
 # roots/wordpress metapackage are the real upstream packages; core, the

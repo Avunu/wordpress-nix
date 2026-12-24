@@ -165,8 +165,8 @@ def test_a_wordpress_org_package_is_never_foreign(site, bedrock_lock):
 def test_core_needs_its_shasum(site, bedrock_lock):
     head = copy.deepcopy(bedrock_lock)
     p = _pkg(head, "roots/wordpress-no-content")
-    p["version"] = "7.1.6"
-    p["dist"]["url"] = "https://downloads.w.org/release/wordpress-7.1.6-no-content.zip"
+    p["version"] = "7.2.1"
+    p["dist"]["url"] = "https://downloads.w.org/release/wordpress-7.2.1-no-content.zip"
     p["dist"]["shasum"] = ""
     assert _run(site, bedrock_lock, head).decision() == "reject"
     p["dist"]["shasum"] = "a" * 40
@@ -220,18 +220,18 @@ def _core(lock: dict, version: str, host: str = "https://downloads.w.org") -> di
 
 
 def test_core_from_either_wordpress_org_host(site, bedrock_lock):
-    head = _core(bedrock_lock, "7.1.6", "https://downloads.wordpress.org")
+    head = _core(bedrock_lock, "7.2.1", "https://downloads.wordpress.org")
     assert _run(site, bedrock_lock, head).decision() == "ok"
-    wrong = _core(bedrock_lock, "7.1.6")
+    wrong = _core(bedrock_lock, "7.2.1")
     _pkg(wrong, "roots/wordpress-no-content")["dist"]["url"] = (
-        "https://downloads.w.org/release/wordpress-7.1.5-no-content.zip"
+        "https://downloads.w.org/release/wordpress-7.2-no-content.zip"
     )
     assert _run(site, bedrock_lock, wrong).decision() == "reject"
 
 
 def test_core_patch_is_ok_and_minor_and_major_are_reviewed(site, bedrock_lock):
-    assert _run(site, bedrock_lock, _core(bedrock_lock, "7.1.6")).decision() == "ok"
-    res = _run(site, bedrock_lock, _core(bedrock_lock, "7.2.0"))
+    assert _run(site, bedrock_lock, _core(bedrock_lock, "7.2.1")).decision() == "ok"
+    res = _run(site, bedrock_lock, _core(bedrock_lock, "7.3.0"))
     assert res.decision() == "needs-review"
     assert "core minor" in res.reviews[0], res.reasons()
     assert _run(site, bedrock_lock, _core(bedrock_lock, "8.0.0")).decision() == "needs-review"

@@ -35,7 +35,7 @@
         php = "php84"; # keep composer.json's config.platform.php in step
         productionOnlyPlugins = [ ];
         developmentOnlyPlugins = [ ];
-        activeTheme = "twentytwentyfive";
+        activeTheme = "ipsum";
       };
     };
 }

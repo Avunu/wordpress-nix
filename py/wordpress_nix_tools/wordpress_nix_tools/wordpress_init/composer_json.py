@@ -12,7 +12,7 @@ from wordpress_nix_tools.wordpress_init.state import Run
 
 WP_PACKAGES = "https://repo.wp-packages.org"
 ONLY = ["wp-plugin/*", "wp-theme/*"]
-TEMPLATE_THEME = "wp-theme/twentytwentyfive"
+TEMPLATE_THEME = "wp-theme/ipsum"
 
 
 def load(path: Path) -> dict:
@@ -52,7 +52,7 @@ def reconcile(st: Run) -> None:
         if st.wp_version:
             req["roots/wordpress"] = st.wp_version
         site_themes = {i.name for i in st.items if i.kind == "theme" and i.disp != "drop"}
-        if st.mode == "migrate" and TEMPLATE_THEME in req and "twentytwentyfive" not in site_themes:
+        if st.mode == "migrate" and TEMPLATE_THEME in req and "ipsum" not in site_themes:
             del req[TEMPLATE_THEME]
         for item in st.items:
             if item.disp in ("composer", "avunu") and item.package:
