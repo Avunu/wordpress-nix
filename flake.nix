@@ -285,7 +285,7 @@
                 name = "template-site";
                 src = ./templates/bedrock-site;
                 php = pkgs.php84;
-                activeTheme = "twentytwentyfive";
+                activeTheme = "ipsum";
               };
             };
           };

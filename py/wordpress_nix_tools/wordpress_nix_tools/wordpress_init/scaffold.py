@@ -16,7 +16,7 @@ def cmd_init(st: Run) -> None:
     st.php = a.php or st.presets.default_php
     st.home = a.home_url or f"https://{st.name}.localhost"
     st.wp_version = a.version
-    st.active_theme = "twentytwentyfive"
+    st.active_theme = "ipsum"
     ui.step(f"New site {st.name}")
     ui.info(f"PHP  : {st.preset.label}")
     ui.info(f"home : {st.home}")

@@ -155,7 +155,7 @@ def test_composer_reconcile(repo, tmp_path):
     assert req["wp-plugin/akismet"] == "5.3"
     assert req["avunu/wp-cloud-files"] == "^0.6"
     assert "wp-plugin/two-factor" in req
-    assert "wp-theme/twentytwentyfive" not in req
+    assert "wp-theme/ipsum" not in req
     assert list(req)[0] == "php"
     assert doc["config"]["platform"]["php"] == "8.4"
     wp = next(r for r in doc["repositories"] if r["url"] == composer_json.WP_PACKAGES)

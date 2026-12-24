@@ -85,8 +85,8 @@ How a v3 site repository becomes the read-only tree production serves:
   wrote the autoloader into the FOD; removing the generated files in
   `postInstall` is what makes that revision agree.
 - **`composer validate --strict --no-check-all --no-check-publish --check-lock`
-  passes on stock Bedrock with exact pins** (`roots/wordpress` `7.1.5`,
-  `roots/wp-config` `1.0.0`): `templates/bedrock-site` and the fixture.
+  passes on stock Bedrock with exact pins** (`roots/wordpress`, `roots/wp-config`):
+  `templates/bedrock-site` and the fixture.
 - **A plugin bump plus `nix run .#relock` builds**: verified on a copy of the
   template (`composer require wp-plugin/two-factor:0.9.1 --no-install`, relock,
   `nix build`, `nix flake check`).
