@@ -14,12 +14,10 @@ name: Binary cache
 # Merged code publishes soon enough: the push to `main` and the nightly run both finish well before a
 # consumer's next update.
 #
-# When the repository has a niks3 cache of its own (a cluster's, nixos-cluster-orchestration), the same
-# builds are pushed there too, with the job's GitHub OIDC token, no secret: the repository variable
-# NIX_CACHE_AUDIENCE (its push audience, which `avc cache show` prints) turns the push on, the secret
-# NIX_CACHE_URL (its URL, a read credential) names it and the variable NIX_CACHE_KEY is its public key.
-# Unset, the job reads and publishes Cachix only. The cache's push rule takes the token only from
-# `main`'s pushes and nightly runs.
+# The same builds go to cache.avunu.io/wordpress-nix (niks3, nixos-cluster-orchestration), which
+# flake.nix's nixConfig names too, with the job's GitHub OIDC token and no secret. That cache is public
+# to read; its push rule takes the token only from this repository's `main`. Cachix stays for the sites
+# and hosts that name it already.
 on:
   push:
     branches: [main]
@@ -56,13 +54,9 @@ jobs:
 
       # The installer's extra-conf only reaches GitHub-hosted runners; on the self-hosted NixOS runner
       # (a trusted Nix user) accept-flake-config comes from NIX_CONFIG, which this action writes (so after
-      # the installer, and with no job-level NIX_CONFIG to shadow it). It also reads the niks3 cache when
-      # the repository has one (NIX_CACHE_URL, NIX_CACHE_KEY); both empty, only the flake's nixConfig.
+      # the installer, and with no job-level NIX_CONFIG to shadow it).
       - name: Read the caches
         uses: Avunu/nix-devops/.github/actions/nix-cache@6bb2372a63069a65a8d4319eb0ec56afa398afc8 # v1.22.0
-        with:
-          substituters: ${{ secrets.NIX_CACHE_URL }}
-          public-keys: ${{ vars.NIX_CACHE_KEY }}
 
       # Backs /nix/store with the GitHub Actions cache. `use-flakehub: false`: this repo is not a
       # FlakeHub flake. Its post-build hook never pushes to Cachix; the explicit push below does.
@@ -136,15 +130,12 @@ jobs:
           fi
           xargs -r cachix push wordpress-nix < unsigned.txt
 
-      # The packages' closures to the niks3 cache (the action pushes closures, not only what Cachix
-      # lacks). Only `main`'s pushes and nightly runs, the ones the cache's push rule names, and only
-      # when NIX_CACHE_AUDIENCE is set; without NIX_CACHE_URL the action fails ("`push` needs `url`").
-      - name: Publish to the niks3 cache
-        if: >-
-          (github.event_name == 'push' || github.event_name == 'schedule')
-          && github.ref == 'refs/heads/main' && vars.NIX_CACHE_AUDIENCE != ''
+      # The packages' closures (the action pushes closures, not only what Cachix lacks), from `main` alone:
+      # what the cache's push rule takes.
+      - name: Publish to cache.avunu.io
+        if: github.repository == 'Avunu/wordpress-nix' && github.ref == 'refs/heads/main'
         uses: Avunu/nix-devops/.github/actions/nix-cache@6bb2372a63069a65a8d4319eb0ec56afa398afc8 # v1.22.0
         with:
           push: outputs.txt
-          url: ${{ secrets.NIX_CACHE_URL }}
-          audience: ${{ vars.NIX_CACHE_AUDIENCE }}
+          url: https://cache.avunu.io/wordpress-nix
+          audience: https://cache.avunu.io/wordpress-nix
