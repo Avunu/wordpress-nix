@@ -33,12 +33,18 @@
   # `--accept-flake-config`); everyone else gets a warning and a local build. The wordpress-nix
   # cache holds the optimized PHP builds and the native extensions, which cache.nixos.org lacks.
   # Same key as modules/nixos.nix and templates/bedrock-site/flake.nix; keep them equal.
+  # Nix takes a nixConfig only from the flake it is run on, never from an input's, so this names
+  # nix-devops's cache too, which this repository builds on. Both are public.
   nixConfig = {
     extra-substituters = [
+      "https://cache.avunu.io/wordpress-nix"
+      "https://cache.avunu.io/nix-devops"
       "https://devenv.cachix.org"
       "https://wordpress-nix.cachix.org"
     ];
     extra-trusted-public-keys = [
+      "wordpress-nix-1:EToVf3ThLFVzlmNra8y1RvxkDG3yiTdnEZYtIiyUe+E="
+      "nix-devops-1:yB/UIHsKLQXLTkDUo+pIbsDj1R9gpKsjqVpR7ZHu1gE="
       "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
       "wordpress-nix.cachix.org-1:CYaSELCIUp9U26Ko+ajzE7M+l/dtiG5hBLEtvFXLUeA="
     ];
