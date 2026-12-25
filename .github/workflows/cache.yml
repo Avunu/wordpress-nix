@@ -56,7 +56,7 @@ jobs:
       # (a trusted Nix user) accept-flake-config comes from NIX_CONFIG, which this action writes (so after
       # the installer, and with no job-level NIX_CONFIG to shadow it).
       - name: Read the caches
-        uses: Avunu/nix-devops/.github/actions/nix-cache@6bb2372a63069a65a8d4319eb0ec56afa398afc8 # v1.22.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@56f966371f9b4cb8ec4bc3707d5c82791573c8c0 # v1.20.0
 
       # Backs /nix/store with the GitHub Actions cache. `use-flakehub: false`: this repo is not a
       # FlakeHub flake. Its post-build hook never pushes to Cachix; the explicit push below does.
@@ -134,7 +134,7 @@ jobs:
       # what the cache's push rule takes.
       - name: Publish to cache.avunu.io
         if: github.repository == 'Avunu/wordpress-nix' && github.ref == 'refs/heads/main'
-        uses: Avunu/nix-devops/.github/actions/nix-cache@6bb2372a63069a65a8d4319eb0ec56afa398afc8 # v1.22.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@56f966371f9b4cb8ec4bc3707d5c82791573c8c0 # v1.20.0
         with:
           push: outputs.txt
           url: https://cache.avunu.io/wordpress-nix
