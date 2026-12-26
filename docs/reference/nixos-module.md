@@ -125,6 +125,22 @@ Frappe's:
 Migrate and cron share a lock (`/run/wordpress/maintenance.lock`): cron skips
 its turn while a migrate runs, so it never runs on a half-migrated database.
 
+## A plugin that writes in its own directory
+
+The code is read-only, so a plugin that keeps a log or a lock beside its code
+fails (MyWorks' QuickBooks sync and its `log/ql.lock`). The site's flake names
+the directory:
+
+```nix
+wordpress-nix.site.writablePluginPaths = [ "myworks-woo-sync-for-quickbooks-online/log" ];
+```
+
+It becomes a link to `uploadsDir/plugin-state/<plugin>/<directory>`: on the
+cluster, the site's JuiceFS share. `wordpress-init` makes it and copies in what
+the plugin ships there, never over what the plugin wrote. HTTP never reaches it
+under either path. It is for logs, locks and caches, not for a directory that
+holds the plugin's code: an update's new files there would not replace the old.
+
 ## Routes
 
 | Request | Answer |
@@ -134,6 +150,7 @@ its turn while a migrate runs, so it never runs on a half-migrated database.
 | `/wp-admin…`, `/wp-login.php` | 301 / 308 to `/wp/…` |
 | `/wp-content/{plugins,themes}/…` | served as `/app/{plugins,themes}/…` |
 | `/app/uploads/<denyUploadPaths>/…` | 403 |
+| `/app/uploads/plugin-state/…`, `/app/plugins/<writablePluginPaths>/…` | 403 |
 | `/app/uploads/…*.php`, `.phtml`, `.phar`, `.cgi`, `.sh`, … | 403 |
 | `/app/uploads/…` | the file, never PHP |
 | `/wp/wp-includes/…*.php` (but TinyMCE's loader) | 404 |

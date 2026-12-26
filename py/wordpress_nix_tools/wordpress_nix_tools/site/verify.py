@@ -10,7 +10,7 @@
 - ``nix run .#verify-wp-checksums`` when run from the site repository.
 - HTTP posture (§7.3): xmlrpc refused, ``/wp-cron.php`` and ``/.env`` not served,
   PHP under ``/app/uploads`` and ``woocommerce_uploads`` 403, ``/wp-admin`` and
-  ``/wp-content/uploads`` redirected, media on ``media.<domain>``, a Cwicly CSS 200.
+  ``/wp-content/uploads`` redirected, media on the site's ``S3_PUBLIC_URL``, a Cwicly CSS 200.
   ``--via-socket`` runs them on the node against the FrankenPHP socket with
   ``Host: <domain>`` (before the DNS flip); otherwise over HTTPS.
 - ``--delta-since TS``: the rows legacy gained after the pull (``wp_posts``,
@@ -171,13 +171,15 @@ def delta_sql(prefix: str, since: str, existing: set[str] | None = None) -> str:
 Http = Callable[[str, str], tuple[int, str, str]]  # (url, host) → (status, location, body)
 
 
-def http_checks(report: Report, http: Http, base: str, domain: str, *, cwicly_css: str = "") -> None:
+def http_checks(report: Report, http: Http, base: str, domain: str, *, media_url: str = "", cwicly_css: str = "") -> None:
+    media = (media_url or f"https://media.{domain}").rstrip("/").split("://", 1)[-1]
+
     def status(path: str) -> tuple[int, str, str]:
         return http(base + path, domain)
 
     code, _, body = status("/")
     report.check(code == 200, f"GET / → {code}")
-    report.check(f"//media.{domain}/" in body or "wp-content/uploads" not in body, "homepage media on media.<domain>")
+    report.check(f"//{media}/" in body or "wp-content/uploads" not in body, f"homepage media on {media}")
     for path, want in (
         ("/xmlrpc.php", (403, 404)),
         ("/wp-cron.php", (403, 404)),
@@ -190,7 +192,7 @@ def http_checks(report: Report, http: Http, base: str, domain: str, *, cwicly_cs
     code, loc, _ = status("/wp-admin/")
     report.check(code in (301, 308) and "/wp/wp-admin" in loc, f"GET /wp-admin/ → {code} {loc}")
     code, loc, _ = status("/wp-content/uploads/2024/01/wordpress-nix-probe.jpg")
-    report.check(code == 301 and f"media.{domain}" in loc, f"GET /wp-content/uploads/… → {code} {loc}")
+    report.check(code == 301 and f"//{media}/" in loc, f"GET /wp-content/uploads/… → {code} {loc}")
     if cwicly_css:
         code, _, _ = status(f"/app/uploads/{cwicly_css}")
         report.check(code == 200, f"GET /app/uploads/{cwicly_css} → {code}")
@@ -249,7 +251,11 @@ def run_verify(args, legacy: SqlRunner, v3: SqlRunner, c: Container, http: Http,
         inv = records.read(records.find(root, "inventory.json")) if records.find(root, "inventory.json") else {}
         css = "cwicly/" if "cwicly" in (inv.get("localDirs") or []) else ""
         base = "http://localhost" if args.via_socket else f"https://{domain}"
-        http_checks(report, http, base, domain, cwicly_css=args.cwicly_css or "")
+        # Where the running site says its media is, which is not always media.<domain>.
+        rc, media_url, _ = c.wp(["eval", "echo getenv('S3_PUBLIC_URL');"])
+        http_checks(
+            report, http, base, domain, media_url=media_url.strip() if rc == 0 else "", cwicly_css=args.cwicly_css or ""
+        )
         if css and not args.cwicly_css:
             report.notes.append("pass --cwicly-css <path under uploads> to check a Cwicly stylesheet")
     else:

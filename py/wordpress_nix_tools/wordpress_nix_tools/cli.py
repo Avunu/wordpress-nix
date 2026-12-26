@@ -159,6 +159,7 @@ def register_cutover(subparsers, product) -> None:
     p.add_argument("--domain")
     p.add_argument("--rollback", action="store_true")
     p.add_argument("--tunnel", help="the tunnel id (default: found by name)")
+    p.add_argument("--no-www", action="store_true", help="the site has no www name: leave it alone")
     p.add_argument("--cluster")
     p.add_argument("--site-root", default=".")
     p.set_defaults(func=_run("site.cutover"))

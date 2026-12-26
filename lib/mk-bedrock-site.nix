@@ -55,7 +55,14 @@
   productionOnlyPlugins ? [ ],
   developmentOnlyPlugins ? [ ],
   activeTheme ? null,
+  # Directories a plugin insists on writing inside its own, as "<plugin>/<directory>".
+  # Each becomes a link to uploadsDir/plugin-state/<plugin>/<directory>, which the
+  # NixOS module makes, fills with what the plugin ships there, and never serves.
+  writablePluginPaths ? [ ],
 }:
+assert lib.assertMsg (lib.all (
+  p: builtins.match "[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+" p != null
+) writablePluginPaths) "mkBedrockSite: writablePluginPaths takes \"<plugin>/<directory>\", relative to web/app/plugins";
 let
   root = lib.path.append src;
 
@@ -270,6 +277,15 @@ php.buildComposerProject2 (
       ln -s ${lib.escapeShellArg uploadsDir} web/app/uploads
       ln -s ${lib.escapeShellArg envFile} .env
 
+      ${lib.concatMapStringsSep "\n" (p: ''
+        if [[ ! -d "web/app/plugins/${lib.head (lib.splitString "/" p)}" ]]; then
+          echo "mkBedrockSite: writablePluginPaths names ${p}, and the site has no such plugin" >&2
+          exit 1
+        fi
+        mkdir -p "web/app/plugins/${p}" "share/wordpress-nix/plugin-state/${dirOf p}"
+        mv "web/app/plugins/${p}" "share/wordpress-nix/plugin-state/${p}"
+        ln -s ${lib.escapeShellArg "${uploadsDir}/plugin-state/${p}"} "web/app/plugins/${p}"
+      '') writablePluginPaths}
       mkdir -p web/app/mu-plugins
       ${lib.concatMapStringsSep "\n" (p: ''
         install -m 0444 ${p} web/app/mu-plugins/${baseNameOf (toString p)}
@@ -306,6 +322,7 @@ php.buildComposerProject2 (
           developmentOnlyPlugins
           activeTheme
           woocommerce
+          writablePluginPaths
           ;
       };
     };

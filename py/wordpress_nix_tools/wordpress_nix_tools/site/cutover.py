@@ -43,9 +43,9 @@ def dns_body(r: dict) -> dict:
     return {k: r[k] for k in RECORD_KEYS if k in r and r[k] is not None}
 
 
-def snapshot(cf: Cloudflare, zone: Zone, domain: str) -> dict:
+def snapshot(cf: Cloudflare, zone: Zone, hosts: list[str]) -> dict:
     snap: dict = {"dns": {}, "pagerules": [], "rulesets": {}, "apo": None}
-    for name in (domain, f"www.{domain}"):
+    for name in hosts:
         snap["dns"][name] = [dns_body(r) for r in cf.records(zone, name)]
     pr = cf.api("GET", f"/zones/{zone.id}/pagerules")
     snap["pagerules"] = copy.deepcopy(pr.get("result") or []) if pr.get("success") else []
@@ -115,8 +115,20 @@ def find_tunnel(cf: Cloudflare, account: str, name: str) -> str:
 
 
 def cutover(
-    cf: Cloudflare, root: Path, slug: str, domain: str, *, tunnel: str = "", cluster: str = "ovh-01", log=print
+    cf: Cloudflare,
+    root: Path,
+    slug: str,
+    domain: str,
+    *,
+    tunnel: str = "",
+    cluster: str = "ovh-01",
+    hosts: list[str] | None = None,
+    target: str = "",
+    log=print,
 ) -> dict:
+    """HOSTS: what to flip, when it is not the domain and its www. TARGET: the CNAMEs'
+    content, when it is not the tunnel's own name (a tunnel in another account)."""
+    hosts = hosts or [domain, f"www.{domain}"]
     zone = cf.require_full_zone(domain)
     path = record_path(root, slug)
     record = records.read(path) if path.is_file() else None
@@ -128,18 +140,20 @@ def cutover(
             "domain": domain,
             "zone": {"id": zone.id, "name": zone.name, "account": zone.account},
             "takenAt": now(),
-            "snapshot": snapshot(cf, zone, domain),
+            "snapshot": snapshot(cf, zone, hosts),
             "state": "snapshot",
         }
         records.write(path, record)
         log(f"snapshot: {path}")
     else:
         log(f"reusing the snapshot of {record['takenAt']} ({path})")
-    tunnel = tunnel or find_tunnel(cf, zone.account, tunnel_name(cluster, slug))
+    if not target:
+        tunnel = tunnel or find_tunnel(cf, zone.account, tunnel_name(cluster, slug))
+        target = f"{tunnel}.cfargotunnel.com"
     record["tunnel"] = tunnel
     disable_legacy_cache(cf, zone, record["snapshot"], log)
-    for name in (domain, f"www.{domain}"):
-        log(f"{name}: {cf.cname(name, f'{tunnel}.cfargotunnel.com')}")
+    for name in hosts:
+        log(f"{name}: {cf.cname(name, target)}")
     purge(cf, zone)
     log("purged")
     record["state"] = "cut-over"
@@ -216,6 +230,7 @@ def cmd(args, cf: Cloudflare | None = None) -> int:
                 args.slug,
                 args.domain,
                 tunnel=args.tunnel or "",
+                hosts=[args.domain] if args.no_www else None,
                 cluster=args.cluster or os.environ.get("WORDPRESS_NIX_CLUSTER", "ovh-01"),
                 log=log,
             )
