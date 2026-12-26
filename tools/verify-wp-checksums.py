@@ -99,8 +99,10 @@ def compare(report, scope, directory, expected, algorithm, ignore_missing=()):
         wants = want if isinstance(want, list) else [want]
         if digest(path, algorithm) not in wants:
             (report.fail if is_php else report.warn)(scope, f"{rel}: differs from the published file")
+    # A directory linked away (mkBedrockSite's writablePluginPaths) holds state, not code.
+    linked = [f"{p.relative_to(directory).as_posix()}/" for p in directory.rglob("*") if p.is_symlink()]
     for rel in expected:
-        if rel not in installed and not rel.startswith(tuple(ignore_missing)):
+        if rel not in installed and not rel.startswith((*ignore_missing, *linked)):
             report.warn(scope, f"{rel}: published, but not installed")
 
 

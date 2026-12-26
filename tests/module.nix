@@ -44,6 +44,11 @@ let
     src = ../templates/bedrock-site;
     php = pkgs.php84;
     developmentOnlyPlugins = [ "wpcodebox2" ];
+    # One directory the plugin does not ship, one it does.
+    writablePluginPaths = [
+      "two-factor/log"
+      "two-factor/includes"
+    ];
     muPlugins = [
       ../mu-plugins/platform-environment.php
       ../mu-plugins/platform-nonce.php
@@ -221,6 +226,26 @@ pkgs.testers.runNixOSTest {
         )
         site.fail("runuser -u wordpress -- wp plugin install /tmp/hello-probe.zip")
         site.fail(f"test -e {PKG}/web/app/plugins/hello-probe")
+
+    with subtest("a plugin's writable directory: kept with the uploads, never served or run"):
+        plugin = f"{PKG}/web/app/plugins/two-factor"
+        state = "/var/lib/wordpress/uploads/plugin-state/two-factor"
+        site.succeed(f"runuser -u wordpress -- sh -c 'echo x > {plugin}/log/ql.lock; echo \"<?php echo 1;\" > {plugin}/log/x.php'")
+        site.succeed(f"test -f {state}/log/ql.lock")
+        site.fail(f"runuser -u wordpress -- touch {plugin}/other")
+        # What the plugin ships there is copied in, and what was written since stays.
+        site.succeed(f"diff -r {PKG}/share/wordpress-nix/plugin-state/two-factor/includes {state}/includes")
+        site.succeed("systemctl restart wordpress-init && test -f " + f"{state}/log/ql.lock")
+        # The restart took the web server with it.
+        site.wait_for_unit("frankenphp.service")
+        site.wait_until_succeeds("curl -sS -o /dev/null --max-time 5 --unix-socket /run/wordpress/wp.sock http://localhost/")
+        for path in (
+            "/app/plugins/two-factor/log/ql.lock",
+            "/app/plugins/two-factor/log/x.php",
+            "/wp-content/plugins/two-factor/log/x.php",
+            "/app/uploads/plugin-state/two-factor/log/ql.lock",
+        ):
+            assert request(path) == "403", path
 
     with subtest("routes: nothing under uploads runs as PHP; private prefixes refused"):
         site.succeed(

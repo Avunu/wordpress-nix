@@ -77,6 +77,18 @@ let
         example = [ "wpcodebox2" ];
       };
 
+      writablePluginPaths = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = ''
+          Directories a plugin writes inside its own, as "<plugin>/<directory>".
+          The code is read-only, so each becomes a link into the uploads
+          directory (plugin-state/), private to the site and never served. For
+          logs, locks and caches, not for code a plugin writes and runs.
+        '';
+        example = [ "myworks-woo-sync-for-quickbooks-online/log" ];
+      };
+
       activeTheme = mkOption {
         type = types.nullOr types.str;
         default = null;
@@ -113,6 +125,7 @@ in
             productionOnlyPlugins
             developmentOnlyPlugins
             activeTheme
+            writablePluginPaths
             ;
           php = pkgs.${cfg.php};
         };

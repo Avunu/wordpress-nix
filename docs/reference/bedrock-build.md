@@ -47,6 +47,9 @@ How a v3 site repository becomes the read-only tree production serves:
      `.env*`, `auth.json` or `.git` into the store;
    - links `web/app/uploads` → `/var/lib/wordpress/uploads` and `.env` →
      `/run/wordpress/bedrock.env`, and drops `web/app/{cache,upgrade}`;
+   - links each `writablePluginPaths` entry (`"<plugin>/<directory>"`) to
+     `uploads/plugin-state/<plugin>/<directory>`, keeping what the plugin ships
+     there in `share/wordpress-nix/plugin-state` for the module to copy;
    - injects the platform mu-plugins as single files in `web/app/mu-plugins`;
    - writes the FOD's path to `share/wordpress-nix/vendor-src`, so the FOD is a
      runtime reference of every closure that holds the site;
@@ -56,7 +59,8 @@ How a v3 site repository becomes the read-only tree production serves:
 
 `passthru.wordpressNix` carries `php` (the nixpkgs base the runtime optimizes),
 `wordpressVersion` (from `composer.lock`), `vendor`, `uploadsDir`, `envFile`,
-`productionOnlyPlugins`, `developmentOnlyPlugins` and `activeTheme`.
+`productionOnlyPlugins`, `developmentOnlyPlugins`,
+`writablePluginPaths` and `activeTheme`.
 
 ## Findings recorded in M1
 

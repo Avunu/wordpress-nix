@@ -205,6 +205,28 @@ def test_cutover_and_rollback_are_exact(fake, tmp_path):
     assert cut.records.read(cut.record_path(tmp_path, "fine"))["state"] == "rolled-back"
 
 
+def test_cutover_to_a_given_target_and_hosts(fake, tmp_path):
+    """A site with no www, whose tunnel is in another account."""
+    cf = Cloudflare(transport=fake)
+    zid = "zone-fine.example"
+    www = strip_ids([r for r in fake.dns[zid] if r["name"] == "www.fine.example"])
+    record = cut.cutover(
+        cf, tmp_path, "fine", "fine.example", hosts=["fine.example"], target="fine-origin.host.example", **QUIET
+    )
+    assert list(record["snapshot"]["dns"]) == ["fine.example"]
+    apex = [(r["type"], r["content"]) for r in fake.dns[zid] if r["name"] == "fine.example"]
+    assert apex == [("CNAME", "fine-origin.host.example")]
+    assert strip_ids([r for r in fake.dns[zid] if r["name"] == "www.fine.example"]) == www
+
+
+def test_rules_for_given_hosts():
+    rules = edge.desired_rules("a.example", live=["a.example", "files.a.example"], staging=["next.a.example"])
+    login = rules["http_request_firewall_custom"][0]["expression"]
+    html = rules["http_request_cache_settings"][1]["expression"]
+    assert '{"a.example" "files.a.example" "next.a.example"}' in login
+    assert '{"a.example" "files.a.example"}' in html
+
+
 def test_cutover_leaves_mail_and_txt_records_alone(fake, tmp_path):
     cf = Cloudflare(transport=fake)
     zid = "zone-fine.example"

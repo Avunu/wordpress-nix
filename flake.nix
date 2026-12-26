@@ -203,7 +203,7 @@
             };
             # Stock Bedrock over a local Composer artifact repository: the
             # offline fixture both Bedrock suites build.
-            fixtureSite = self.lib.mkBedrockSite {
+            fixtureArgs = {
               inherit pkgs;
               name = "bedrock-fixture";
               src = ./tests/fixtures/bedrock-site;
@@ -212,10 +212,14 @@
               productionOnlyPlugins = [ "fixture-plugin" ];
               activeTheme = "fixture-theme";
             };
+            fixtureSite = self.lib.mkBedrockSite fixtureArgs;
+            withState = paths: self.lib.mkBedrockSite (fixtureArgs // { writablePluginPaths = paths; });
             bedrockBuild = import ./tests/bedrock-build.nix {
               inherit pkgs;
               checks = mk;
               site = fixtureSite;
+              stateSite = withState [ "fixture-plugin/log" ];
+              stateMissing = withState [ "no-such-plugin/log" ];
             };
           in
           bedrockBuild

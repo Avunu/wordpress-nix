@@ -65,12 +65,15 @@ def tunnel_credentials(cf: Cloudflare, account: str, tunnel: str) -> dict:
     return {"AccountTag": raw["a"], "TunnelID": raw["t"], "TunnelSecret": raw["s"]}
 
 
-def hosts_expr(domain: str) -> str:
-    return f'http.host in {{"{domain}" "www.{domain}" "staging.{domain}"}}'
+def hosts_expr(names: list[str]) -> str:
+    return "http.host in {" + " ".join(f'"{n}"' for n in names) + "}"
 
 
-def desired_rules(domain: str) -> dict[str, list[dict]]:
-    hosts = hosts_expr(domain)
+def desired_rules(domain: str, *, live: list[str] | None = None, staging: list[str] | None = None) -> dict[str, list[dict]]:
+    """LIVE and STAGING are the hostnames, for a site that is not served at the usual
+    ones, or for a zone with two sites (the rules are found by ref, one set per zone)."""
+    live = live or [domain, f"www.{domain}"]
+    hosts = hosts_expr([*live, *(staging or [f"staging.{domain}"])])
     no_cookie = " and ".join(f'not http.cookie contains "{c}"' for c in BYPASS_COOKIES)
     return {
         "http_request_firewall_custom": [
@@ -113,7 +116,7 @@ def desired_rules(domain: str) -> dict[str, list[dict]]:
                 "ref": REF_HTML,
                 "description": "wordpress-nix: anonymous HTML (enabled at cutover)",
                 "expression": (
-                    f'(http.host in {{"{domain}" "www.{domain}"}}) and http.request.method in {{"GET" "HEAD"}} and '
+                    f'({hosts_expr(live)}) and http.request.method in {{"GET" "HEAD"}} and '
                     'not starts_with(http.request.uri.path, "/wp/") and '
                     'not starts_with(http.request.uri.path, "/wp-json/") and '
                     'not http.request.uri.path contains "/wp-admin" and '

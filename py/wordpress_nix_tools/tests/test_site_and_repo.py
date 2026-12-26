@@ -197,6 +197,20 @@ def test_http_checks():
     )
     assert rep.failed == [], rep.failed
 
+    # Media elsewhere than media.<domain>: the site says where.
+    for path in ("/", "/wp-content/uploads/2024/01/wordpress-nix-probe.jpg"):
+        answers[path] = tuple(str(v).replace("media.fine.example", "fine-media.host.example") if v != answers[path][0] else v for v in answers[path])
+    for url, failed in (("https://fine-media.host.example", 0), ("", 1)):
+        rep = verify.Report()
+        verify.http_checks(
+            rep,
+            lambda u, host: answers[u.removeprefix("https://fine.example")],
+            "https://fine.example",
+            "fine.example",
+            media_url=url,
+        )
+        assert len(rep.failed) == failed, rep.failed
+
 
 def test_repo_adopt_decisions(tmp_path):
     missing = "GraphQL: Could not resolve to a Repository with the name 'Avunu/site-fine'. (repository)"

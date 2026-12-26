@@ -31,6 +31,9 @@
   # mkBedrockSite over the fixture, with composerRepositoryPaths = [ "artifacts" ],
   # productionOnlyPlugins = [ "fixture-plugin" ], activeTheme = "fixture-theme".
   site,
+  # The same with writablePluginPaths: one the plugin has, and one of no plugin.
+  stateSite,
+  stateMissing,
 }:
 let
   inherit (pkgs) lib;
@@ -167,6 +170,16 @@ in
     head -n1 ${shebang}/web/app/plugins/fixture-plugin/cli.php | grep -qx '#!/usr/bin/env php' \
       || { echo "FAIL: the package file's shebang was rewritten" >&2; exit 1; }
     echo "bedrock-build-shebang: ok"
+  '';
+
+  # A site whose plugin writes in its own directory (flake.nix's stateSite).
+  bedrock-build-plugin-state = checks.script "bedrock-build-plugin-state" { } ''
+    link=${stateSite}/web/app/plugins/fixture-plugin/log
+    [ "$(readlink "$link")" = /var/lib/wordpress/uploads/plugin-state/fixture-plugin/log ]
+    [ -d ${stateSite}/share/wordpress-nix/plugin-state/fixture-plugin/log ]
+    grep -q 'the site has no such plugin' \
+      ${pkgs.testers.testBuildFailure stateMissing}/testBuildFailure.log
+    echo "bedrock-build-plugin-state: ok"
   '';
 
   bedrock-build-lint-warning = checks.script "bedrock-build-lint-warning" { } ''

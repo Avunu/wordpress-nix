@@ -202,6 +202,15 @@ let
     mv -f "$tmp" ${envFile}
     # tmpfiles owns its mode and owner; this only covers a mount that came late.
     mkdir -p ${lib.escapeShellArg cfg.uploadsDir}
+    # What a plugin writes inside its own directory: the package links it here
+    # (mkBedrockSite's writablePluginPaths). What the plugin ships there is copied
+    # once; what it wrote since is kept.
+    ${concatMapStringsSep "\n" (p: ''
+      mkdir -p ${lib.escapeShellArg "${cfg.uploadsDir}/plugin-state/${p}"}
+      cp -r --update=none --no-preserve=mode,ownership \
+        ${lib.escapeShellArg "${cfg.package}/share/wordpress-nix/plugin-state/${p}/."} \
+        ${lib.escapeShellArg "${cfg.uploadsDir}/plugin-state/${p}/"}
+    '') pluginState}
   '';
 
   # ---- the web server ------------------------------------------------------
@@ -212,9 +221,11 @@ let
   # Upload path lists as regular expressions: a `*` matches within one segment.
   globRe = p: lib.replaceStrings [ "." "*" ] [ "\\." "[^/]*" ] p;
   alternation = ps: "(?:${concatMapStringsSep "|" globRe ps})";
+  pluginState = site.writablePluginPaths or [ ];
+  denied = cfg.denyUploadPaths ++ [ "plugin-state" ];
   # What stays on uploadsDir under its old /wp-content/uploads URL: served
   # (localUploadPrefixes) or refused (denyUploadPaths), never the media host.
-  localRe = alternation (cfg.localUploadPrefixes ++ cfg.denyUploadPaths);
+  localRe = alternation (cfg.localUploadPrefixes ++ denied);
   mediaUrl = cfg.settings.S3_PUBLIC_URL or null;
 
   accessLogDirective = optionalString cfg.logging.accessLog ''
@@ -284,13 +295,18 @@ let
       # whatever the extension, and never the private prefixes (which their
       # plugins serve through PHP themselves).
       handle /app/uploads/* {
-        @private path_regexp ^/app/uploads/${alternation cfg.denyUploadPaths}(?:/|$)
+        @private path_regexp ^/app/uploads/${alternation denied}(?:/|$)
         respond @private 403
         @exec path_regexp (?i)\.(ph(p\d?|tml|ar|ps|t)|cgi|pl|py|sh|htaccess|user\.ini)$
         respond @exec 403
         file_server
       }
 
+      ${optionalString (pluginState != [ ]) ''
+        # Writable, and linked from a plugin's directory: neither served nor run.
+        @pluginState path ${concatMapStringsSep " " (p: "/app/plugins/${p} /app/plugins/${p}/*") pluginState}
+        respond @pluginState 403
+      ''}
       # No PHP file under wp-includes is an entry point but TinyMCE's loader.
       @incPhp {
         path_regexp (?i)^/wp/wp-includes/.*\.ph(p\d?|tml|ar)$
