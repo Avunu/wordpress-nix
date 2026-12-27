@@ -316,6 +316,10 @@ let
 
       respond /xmlrpc.php 403
       respond /wp/xmlrpc.php 403
+      # Until a database is imported, whoever opened the installer first would be the
+      # administrator. `wp core install` and `site import` do not come through here.
+      @installer path /wp/wp-admin/install.php* /wp/wp-admin/setup-config.php*
+      respond @installer 403
       # Cron is the timer's (DISABLE_WP_CRON); the config is not a page.
       @notServed path /wp-cron.php /wp/wp-cron.php /wp-config.php /wp/wp-config-sample.php /.env*
       respond @notServed 404

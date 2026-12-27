@@ -400,11 +400,14 @@ pkgs.testers.runNixOSTest {
         for bad in ("Permission denied", "Read-only file system", "EACCES", "EROFS", "PHP Warning", "PHP Fatal"):
             assert bad not in journal, f"{bad} in the journal:\n{journal}"
 
-    with subtest("over TCP: the installer, on :80 without root"):
+    with subtest("over TCP: on :80 without root, and the installer closed"):
         tcp.wait_for_unit("frankenphp.service")
         tcp.wait_for_open_port(80)
         loc = tcp.succeed("curl -s -o /dev/null -D - http://localhost/ | grep -i '^location:'")
         assert "/wp/wp-admin/install.php" in loc, loc
+        for path in ("install.php", "install.php?step=2", "install.php/x", "setup-config.php"):
+            code = tcp.succeed(f"curl -s -o /dev/null -w '%{{http_code}}' 'http://localhost/wp/wp-admin/{path}'")
+            assert code == "403", f"{path}: {code}"
         tcp.succeed("systemctl show -p AmbientCapabilities frankenphp | grep -qi cap_net_bind_service")
   '';
 }

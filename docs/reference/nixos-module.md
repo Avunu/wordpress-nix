@@ -155,6 +155,7 @@ holds the plugin's code: an update's new files there would not replace the old.
 | `/app/uploads/…` | the file, never PHP |
 | `/wp/wp-includes/…*.php` (but TinyMCE's loader) | 404 |
 | `/xmlrpc.php`, `/wp/xmlrpc.php` | 403 |
+| `/wp/wp-admin/install.php`, `/wp/wp-admin/setup-config.php` | 403: install with `wp core install` or `wordpress-nix site import` |
 | `/wp-cron.php`, `/wp-config.php`, `/.env*` | 404 |
 
 Over `socketPath` there is no peer address and no TLS: PHP takes the client's
