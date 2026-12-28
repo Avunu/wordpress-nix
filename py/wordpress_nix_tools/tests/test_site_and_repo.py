@@ -180,6 +180,10 @@ def test_delta_queries_only_the_tables_the_site_has():
     assert "fluentform" not in asked[1] and lines[-1] == "3 ok, 0 failed"
 
 
+def test_administrators_whose_login_has_a_space():
+    assert verify.admins(lambda q: "agency\nFirst Last\n", "wp_") == {"agency", "First Last"}
+
+
 def test_http_checks():
     answers = {
         "/": (200, "", '<img src="https://media.fine.example/a.jpg">'),

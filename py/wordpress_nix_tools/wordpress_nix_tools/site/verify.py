@@ -140,7 +140,7 @@ def admins(sql: SqlRunner, prefix: str) -> set[str]:
         f"SELECT u.user_login FROM `{prefix}users` u JOIN `{prefix}usermeta` m ON m.user_id = u.ID "
         f"AND m.meta_key = '{prefix}capabilities' WHERE m.meta_value LIKE '%\"administrator\"%';"
     )
-    return {x for x in out.split() if x}
+    return {x.strip() for x in out.splitlines() if x.strip()}  # a login may hold spaces
 
 
 # (label, table, the time column, the id column, an extra condition). Give keeps
@@ -200,7 +200,9 @@ def http_checks(report: Report, http: Http, base: str, domain: str, *, media_url
 
 def curl_http(runner: Callable[[list[str]], tuple[int, str]]) -> Http:
     def get(url: str, host: str) -> tuple[int, str, str]:
-        rc, out = runner(["curl", "-s", "-o", "-", "-w", "\n%{http_code} %{redirect_url}", "-H", f"Host: {host}", url])
+        # The tunnel's header: without it WordPress answers the socket with a redirect to https.
+        headers = ["-H", f"Host: {host}", "-H", "X-Forwarded-Proto: https"]
+        rc, out = runner(["curl", "-s", "-o", "-", "-w", "\n%{http_code} %{redirect_url}", *headers, url])
         body, _, tail = out.rpartition("\n")
         code, _, loc = tail.partition(" ")
         return (int(code) if code.isdigit() else 0), loc, body
@@ -236,8 +238,10 @@ def run_verify(args, legacy: SqlRunner, v3: SqlRunner, c: Container, http: Http,
         report.check(local_only == 0, f"wp-cloud-files local-only attachments: {local_only}")
         rc, _, _ = c.wp(["wp-cloud-files", "verify", "--sample=200"])
         report.check(rc == 0, "wp-cloud-files verify --sample=200")
+    elif v3_media(c):
+        report.check(False, "wp-cloud-files does not run, and the site has a media bucket")
     else:
-        report.notes.append("wp-cloud-files status unavailable (plugin not active?)")
+        report.notes.append("wp-cloud-files status unavailable (no media bucket)")
     if (root / "flake.nix").is_file() and not args.skip_checksums:
         rc = subprocess.run(["nix", "run", ".#verify-wp-checksums"], cwd=root, check=False).returncode
         report.check(rc == 0, "verify-wp-checksums")
@@ -261,6 +265,11 @@ def run_verify(args, legacy: SqlRunner, v3: SqlRunner, c: Container, http: Http,
     else:
         report.notes.append("no home URL: HTTP checks skipped")
     return finish(report, log)
+
+
+def v3_media(c: Container) -> bool:
+    rc, out, _ = c.wp(["eval", "echo getenv('S3_BUCKET');"])
+    return rc == 0 and bool(out.strip())
 
 
 def finish(report: Report, log) -> int:

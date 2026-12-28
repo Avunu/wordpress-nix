@@ -60,9 +60,10 @@
   # NixOS module makes, fills with what the plugin ships there, and never serves.
   writablePluginPaths ? [ ],
 }:
-assert lib.assertMsg (lib.all (
-  p: builtins.match "[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+" p != null
-) writablePluginPaths) "mkBedrockSite: writablePluginPaths takes \"<plugin>/<directory>\", relative to web/app/plugins";
+assert lib.assertMsg (lib.all
+  (p: builtins.match "[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+" p != null)
+  writablePluginPaths
+) "mkBedrockSite: writablePluginPaths takes \"<plugin>/<directory>\", relative to web/app/plugins";
 let
   root = lib.path.append src;
 
@@ -238,7 +239,9 @@ php.buildComposerProject2 (
         done
       done < <(${installerPaths})
 
-      composer dump-autoload --no-dev --optimize --no-plugins --no-scripts --no-interaction
+      # With its plugins: without composer/installers, Composer looks for each WordPress plugin
+      # under vendor/, and leaves out of the autoloader every library only such a plugin requires.
+      composer dump-autoload --no-dev --optimize --no-scripts --no-interaction
     '';
 
     # Package files stay byte for byte as published: PHP is served, never
