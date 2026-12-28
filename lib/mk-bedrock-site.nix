@@ -60,10 +60,9 @@
   # NixOS module makes, fills with what the plugin ships there, and never serves.
   writablePluginPaths ? [ ],
 }:
-assert lib.assertMsg (lib.all
-  (p: builtins.match "[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+" p != null)
-  writablePluginPaths
-) "mkBedrockSite: writablePluginPaths takes \"<plugin>/<directory>\", relative to web/app/plugins";
+assert lib.assertMsg (lib.all (
+  p: builtins.match "[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+" p != null
+) writablePluginPaths) "mkBedrockSite: writablePluginPaths takes \"<plugin>/<directory>\", relative to web/app/plugins";
 let
   root = lib.path.append src;
 
