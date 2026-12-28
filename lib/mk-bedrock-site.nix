@@ -238,7 +238,9 @@ php.buildComposerProject2 (
         done
       done < <(${installerPaths})
 
-      composer dump-autoload --no-dev --optimize --no-plugins --no-scripts --no-interaction
+      # With its plugins: without composer/installers, Composer looks for each WordPress plugin
+      # under vendor/, and leaves out of the autoloader every library only such a plugin requires.
+      composer dump-autoload --no-dev --optimize --no-scripts --no-interaction
     '';
 
     # Package files stay byte for byte as published: PHP is served, never

@@ -1,3 +1,7 @@
+import json
+from types import SimpleNamespace
+
+from wordpress_nix_tools.db import dump
 from wordpress_nix_tools.media import offload
 
 META = 'a:3:{s:4:"file";s:13:"2024/01/a.jpg";s:14:"original_image";s:9:"a-big.jpg";s:5:"sizes";a:1:{s:9:"thumbnail";a:1:{s:4:"file";s:13:"a-150x150.jpg";}}}'
@@ -63,3 +67,34 @@ def test_excluded_globs():
     assert offload.excluded("wpo_wcpdf_9/x.pdf", ["wpo_wcpdf*"])
     assert offload.excluded("fluentform/temp/x", ["fluentform/temp"])
     assert not offload.excluded("fluentform/entries/x", ["fluentform/temp"])
+
+
+DUMP = r"""CREATE TABLE `wp_options` (
+INSERT INTO `wp_postmeta` VALUES (1,1,'_wp_attached_file','2024/01/a.jpg');
+INSERT INTO `wp_posts` VALUES (2,'<img src=\"https://x.example/wp-content/uploads/Old%20Barn.jpg\"> https:\\/\\/x.example\\/wp-content\\/uploads\\/top.png\" https://x.example/wp-content/uploads/fluentform/private.pdf');
+"""
+
+
+def test_a_linked_file_outside_the_library_goes_to_the_bucket(tmp_path):
+    path = tmp_path / "dump.sql"
+    path.write_text(DUMP)
+    assert dump.linked_uploads(path) == {"Old Barn.jpg", "top.png", "fluentform/private.pdf"}
+
+    source = ["2024/01/a.jpg", "Old Barn.jpg", "top.png", "unlinked.jpg", "fluentform/private.pdf"]
+    copied = []
+
+    def rclone(argv):
+        if argv[0] == "lsf":
+            return 0, "\n".join(source)
+        if argv[0] in ("copy", "check"):
+            listed = open(argv[argv.index("--files-from-raw") + 1]).read().split("\n")[:-1]
+            copied.append((argv[0], listed))
+        return 0, ""
+
+    args = SimpleNamespace(slug="x", path="/srv", dump=str(path), prefix="wp_", adopt=False, bucket="b", dry_run=False)
+    assert offload.run_offload(args, rclone, tmp_path) == 0
+    bucket = ["2024/01/a.jpg", "Old Barn.jpg", "top.png"]
+    local = ["Old Barn.jpg", "fluentform/private.pdf", "top.png", "unlinked.jpg"]
+    assert copied == [("copy", bucket), ("check", bucket), ("copy", local)]
+    inv = json.loads((tmp_path / ".wordpress-nix-backup/inventory.json").read_text())
+    assert inv["attachments"] == {"offloaded": 1, "adopted": 0, "missing": 0, "linked": 2}

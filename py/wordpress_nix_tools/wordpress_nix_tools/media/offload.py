@@ -7,6 +7,8 @@
   ``S3_EXCLUDE_PREFIXES``).
 - Those files go from the legacy host (sftp, read-only) straight to R2:
   ``rclone copy --files-from`` (resumable), then ``rclone check --one-way``.
+- A file outside the media library that a URL in the database names goes there too: its
+  URL is rewritten to the bucket like an attachment's.
 - Everything else under uploads (``cwicly/``, ``fonts/``, ``wpcodebox/``, private
   directories, unknowns) is packed into ``.wordpress-nix-backup/private.tar.gz`` for
   the JuiceFS volume (``site import --files``). Executables are never copied, except
@@ -87,6 +89,7 @@ class Plan:
     local: list[str] = field(default_factory=list)
     executables: list[str] = field(default_factory=list)
     excluded_attachments: list[str] = field(default_factory=list)
+    linked: list[str] = field(default_factory=list)
 
 
 def plan(
@@ -133,7 +136,12 @@ def inventory(p: Plan, prefixes: Sequence[str]) -> dict:
     attachment_dirs = sorted({x.split("/", 1)[0] for x in p.offload + p.adopted if "/" in x})
     non_attachment = [d for d in local_dirs if d not in attachment_dirs]
     return {
-        "attachments": {"offloaded": len(p.offload), "adopted": len(p.adopted), "missing": len(p.missing)},
+        "attachments": {
+            "offloaded": len(p.offload),
+            "adopted": len(p.adopted),
+            "missing": len(p.missing),
+            "linked": len(p.linked),
+        },
         "localDirs": local_dirs,
         "localFiles": len(p.local),
         "executables": p.executables,
@@ -217,9 +225,15 @@ def run_offload(args, rclone: Rclone, site_root: Path) -> int:
         return rc == 0 and out.strip() == data.load("runtime-writers").get("wpcodeboxStub", "<?php die();")
 
     p = plan(atts, source, prefixes=prefixes, bucket=in_bucket, stub_ok=stub_ok)
+    # A page may show a file the media library does not know. db rewrite-urls sends its link to
+    # the bucket like any other, so it must be there; the local copy stays too.
+    links, kept = dumpmod.linked_uploads(args.dump), inventory(p, prefixes)["excludePrefixes"]
+    p.linked = [x for x in p.local if x in links and not excluded(x, kept)]
+    copied = sorted(p.offload + [x for x in p.linked if x not in set(in_bucket or ())])
     print(
         f"attachments: {len(p.offload)} to copy, {len(p.adopted)} already in {bucket}, {len(p.missing)} in neither; "
-        f"{len(p.local)} local file(s); {len(p.executables)} executable(s) refused",
+        f"{len(p.linked)} more that pages link to; {len(p.local)} local file(s); "
+        f"{len(p.executables)} executable(s) refused",
         file=sys.stderr,
     )
     for x in p.executables:
@@ -237,8 +251,8 @@ def run_offload(args, rclone: Rclone, site_root: Path) -> int:
 
     with tempfile.TemporaryDirectory(prefix="wordpress-nix-offload.") as tmp:
         files_from = Path(tmp) / "attachments.txt"
-        files_from.write_text("".join(f"{x}\n" for x in p.offload))
-        if p.offload:
+        files_from.write_text("".join(f"{x}\n" for x in copied))
+        if copied:
             rc, _ = rclone(
                 [
                     "copy",

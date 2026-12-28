@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5a2f2723b135c3f5fe2f943d7dd64b9e",
+    "content-hash": "e09331cee8b294018efd8a18b011eb97",
     "packages": [
         {
             "name": "composer/installers",
@@ -315,10 +315,11 @@
             "dist": {
                 "type": "zip",
                 "url": "artifacts/wp-plugin--fixture-plugin-1.2.0.zip",
-                "shasum": "bc1b95806834aa81fc815012094de1ccbcbce067"
+                "shasum": "b806a8c81d9a4a3e0857ef5df07dec5df20e1069"
             },
             "require": {
-                "composer/installers": "^1.0 || ^2.0"
+                "composer/installers": "^1.0 || ^2.0",
+                "fixture/greeting": "1.0.0"
             },
             "type": "wordpress-plugin",
             "license": [

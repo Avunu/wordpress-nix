@@ -136,8 +136,8 @@ in
     # The FOD is a runtime reference of the package.
     [ "$(cat "$pkg/share/wordpress-nix/vendor-src")" = "$vendor" ] || fail "vendor-src does not name the FOD"
 
-    # The autoloader the hook wrote resolves a vendor class, and Composer's
-    # runtime API knows the locked core.
+    # The autoloader resolves a library that only a WordPress plugin requires (as
+    # wp-cloud-files does the AWS SDK), and Composer's runtime API knows the locked core.
     said=$(cd "$pkg" && ${php} -n -r '
       require "vendor/autoload.php";
       echo \Fixture\Greeting\Greeting::hello(), "|";

@@ -10,6 +10,7 @@ is one statement at a time. The row scanner is audit-mysql-dump's.
 import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from urllib.parse import unquote
 
 from wordpress_nix_tools.common.phpserial import mysql_unescape
 
@@ -82,6 +83,20 @@ def rows(lines: Iterable[str], tables: set[str]) -> Iterator[tuple[str, list[str
             for row in split_rows("".join(gathering)):
                 yield table, row
             gathering = None
+
+
+UPLOAD = re.compile(r"/wp-content/uploads/([^\s\"'<>?#\\,;&|)\]}]+)")
+
+
+def linked_uploads(path: str | Path) -> set[str]:
+    """Every path under uploads that a URL anywhere in the dump names, also in escaped JSON."""
+    out: set[str] = set()
+    with open_dump(path) as f:
+        for line in f:
+            if "uploads" in line:
+                text = re.sub(r"\\+/", "/", line)
+                out.update(unquote(m) for m in UPLOAD.findall(text))
+    return out
 
 
 def open_dump(path: str | Path):
