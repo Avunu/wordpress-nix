@@ -277,12 +277,14 @@
             # registries (allowed to a fixed-output derivation).
             module = import ./tests/module.nix {
               inherit pkgs;
+              inherit (nix-devops.lib) testDisks;
               wordpressModule = self.nixosModules.default;
               mkBedrockSite = self.lib.mkBedrockSite;
             };
             # A site's `checks.smoke` (ci / smoke), over the template's site.
             site-smoke = import ./lib/site-smoke.nix {
               inherit pkgs;
+              inherit (nix-devops.lib) testDisks;
               wordpressModule = self.nixosModules.default;
               package = self.lib.mkBedrockSite {
                 inherit pkgs;

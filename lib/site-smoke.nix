@@ -20,6 +20,8 @@
   pkgs,
   lib ? pkgs.lib,
   wordpressModule,
+  # nix-devops's lib.testDisks: the VM's disk does not fsync on the build host.
+  testDisks,
   # The site's package (lib.mkBedrockSite); its passthru.wordpressNix carries
   # activeTheme.
   package,
@@ -51,6 +53,7 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "${name}-smoke";
+  defaults = testDisks.module;
 
   nodes.site =
     { ... }:
