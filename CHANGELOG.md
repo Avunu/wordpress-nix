@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.4.0](https://github.com/Avunu/wordpress-nix/compare/v3.3.0...v3.4.0) (2026-12-29)
+
+
+### Features
+
+* writable plugin directories, and cutover, rules and verify for sites off the usual hostnames ([#144](https://github.com/Avunu/wordpress-nix/issues/144)) ([93db343](https://github.com/Avunu/wordpress-nix/commit/93db3430d25672a9dd4c22ef072c291dabbe925f))
+
+
+### Bug Fixes
+
+* **module:** close WordPress's web installer ([#146](https://github.com/Avunu/wordpress-nix/issues/146)) ([125ef96](https://github.com/Avunu/wordpress-nix/commit/125ef96ce1656bfc45bc3e3eac2803a23a584d4d))
+* **site:** a plugin's own libraries reach the autoloader; pages' images reach the bucket ([#148](https://github.com/Avunu/wordpress-nix/issues/148)) ([68f61e2](https://github.com/Avunu/wordpress-nix/commit/68f61e26ba492f97653a85b7e957bc0ac9bfbe5f))
+
+
+### Performance Improvements
+
+* **tests:** do not fsync the disks of VM tests ([#149](https://github.com/Avunu/wordpress-nix/issues/149)) ([e26a7d2](https://github.com/Avunu/wordpress-nix/commit/e26a7d2c01288381ea7c9bbfec6f4db068144981))
+
 ## [3.3.0](https://github.com/Avunu/wordpress-nix/compare/v3.2.0...v3.3.0) (2026-12-24)
 
 
