@@ -63,7 +63,7 @@ TABLES_SQL = "SELECT table_name FROM information_schema.tables WHERE table_schem
 NOT_TRANSIENT = "WHERE `option_name` NOT LIKE '\\_transient\\_%' AND `option_name` NOT LIKE '\\_site\\_transient\\_%'"
 
 # Elementor's caches, which it deletes and builds again by itself (after an update, at a visit).
-CACHE_META = ("_elementor_css", "_elementor_element_cache", "_elementor_page_assets")
+CACHE_META = ("_elementor_css", "_elementor_element_cache", "_elementor_inline_svg", "_elementor_page_assets")
 NOT_CACHE = "WHERE `meta_key` IS NULL OR `meta_key` NOT IN (" + ", ".join(f"'{k}'" for k in CACHE_META) + ")"
 
 # Tables the import changes by design (db audit --strip, cron, rewrite flushes):
