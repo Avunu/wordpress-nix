@@ -22,6 +22,23 @@ def test_unlisted_sizes():
     assert offload.unlisted_sizes(local, {"2024/01/a.jpg", "2024/01/c.jpg"}) == {"2024/01/a-300x400.jpg"}
 
 
+def test_attachment_paths_include_alternative_formats():
+    def s(x):
+        return f's:{len(x)}:"{x}";'
+
+    def source(mime, name):
+        return f's:7:"sources";a:1:{{{s(mime)}a:1:{{{s("file")}{s(name)}}}}}'
+
+    size = f's:9:"thumbnail";a:2:{{{s("file")}{s("a-150x150.avif")}{source("image/avif", "a-113x150.avif")}}}'
+    meta = f'a:3:{{{s("file")}{s("2024/01/a.jpg")}s:5:"sizes";a:1:{{{size}}}{source("image/webp", "a.webp")}}}'
+    assert offload.attachment_paths({"1": {"file": "2024/01/a.jpg", "meta": meta}}) == {
+        "2024/01/a.jpg",
+        "2024/01/a.webp",
+        "2024/01/a-150x150.avif",
+        "2024/01/a-113x150.avif",
+    }
+
+
 PREFIXES = ["cwicly", "fonts", "woocommerce_uploads", "wpo_wcpdf*", "fluentform"]
 
 
