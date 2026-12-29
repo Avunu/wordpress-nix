@@ -2,7 +2,8 @@
 (plan §8.6).
 
 - The attachment index comes from the audited dump: each ``_wp_attached_file`` and
-  the sizes and original image in its ``_wp_attachment_metadata``, minus the
+  the sizes, original image and ``sources`` (the same picture in other formats) in its
+  ``_wp_attachment_metadata``, minus the
   excluded prefixes (data/runtime-writers.json ``excludePrefixes`` and the legacy
   ``S3_EXCLUDE_PREFIXES``).
 - Those files go from the legacy host (sftp, read-only) straight to R2:
@@ -42,8 +43,19 @@ STUB_PATH = "wpcodebox/index.php"
 
 def attachment_paths(attachments: dict[str, dict[str, str]]) -> set[str]:
     """Every file an attachment owns, relative to uploads: the file, its sizes, the
-    original image (WordPress 5.3+ big-image scaling)."""
+    original image (WordPress 5.3+ big-image scaling), and the picture's and each size's
+    `sources` (Modern Image Formats' AVIF and WebP, whose names may differ from the size's)."""
     out: set[str] = set()
+
+    def add(directory: str, entry: object) -> None:
+        if isinstance(entry, dict) and isinstance(entry.get("file"), str) and entry["file"]:
+            out.add(directory + entry["file"])
+
+    def add_sources(directory: str, entry: dict) -> None:
+        sources = entry.get("sources")
+        for source in sources.values() if isinstance(sources, dict) else ():
+            add(directory, source)
+
     for att in attachments.values():
         f = (att.get("file") or "").lstrip("/")
         if not f:
@@ -61,9 +73,11 @@ def attachment_paths(attachments: dict[str, dict[str, str]]) -> set[str]:
             continue
         if isinstance(m.get("original_image"), str):
             out.add(directory + m["original_image"])
+        add_sources(directory, m)
         for size in (m.get("sizes") or {}).values():
-            if isinstance(size, dict) and isinstance(size.get("file"), str):
-                out.add(directory + size["file"])
+            add(directory, size)
+            if isinstance(size, dict):
+                add_sources(directory, size)
     return out
 
 
