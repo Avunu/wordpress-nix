@@ -45,7 +45,7 @@ def test_import_sequence_on_staging(tmp_path):
         .on("core is-installed", rc=1)
         .on("information_schema", out="0\t0\t0\t0\n")
         .on("user list", out="1\n4\n")
-        .on("wp eval", out="mainwp-child/mainwp-child.php\n")
+        .on("deactivate_plugins(", out="mainwp-child/mainwp-child.php\n")
     )
     c = Container("fine", "n1", runner=r)
     rc = importer.run_import(c, import_args(tmp_path), SITE, log=lambda m: None)
@@ -107,8 +107,26 @@ def test_import_activates_what_the_conversion_added(tmp_path):
     r = Recorder().on("core is-installed", rc=1).on("information_schema", out="0\t0\t0\t0\n")
     site = {"home": "https://fine.example", "dropPlugins": ["wp-cloud-files"]}
     assert importer.run_import(Container("fine", "n1", runner=r), import_args(tmp_path), site, log=lambda m: None) == 0
-    (ran,) = r.ran("activate_plugin(")
-    assert "two-factor" in ran and "jwt-auth" in ran and "wp-cloud-files" not in ran
+    ran = r.ran("activate_plugin(")
+    assert len(ran) == 2  # once, and once more when everything else is done
+    assert all("two-factor" in x and "jwt-auth" in x and "wp-cloud-files" not in x for x in ran)
+
+
+def test_keep_active_looks_again_after_every_change():
+    class Site:
+        def __init__(self, *answers):
+            self.answers, self.asked = list(answers), 0
+
+        def wp(self, argv):
+            self.asked += 1
+            return 0, self.answers.pop(0) if len(self.answers) > 1 else self.answers[0], ""
+
+    switched_off_once = Site("a/a.php\n", "a/a.php\n", "")
+    assert importer.keep_active(switched_off_once, ["a"], lambda m: None)
+    assert switched_off_once.asked == 3
+    said = []
+    assert not importer.keep_active(Site("a/a.php\n"), ["a"], said.append)
+    assert "do not stay active" in said[-1]
 
 
 def test_import_refuses_executables(tmp_path):
