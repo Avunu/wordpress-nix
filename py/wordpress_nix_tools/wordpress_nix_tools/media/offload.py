@@ -9,6 +9,7 @@
   ``rclone copy --files-from`` (resumable), then ``rclone check --one-way``.
 - A file outside the media library that a URL in the database names goes there too: its
   URL is rewritten to the bucket like an attachment's.
+- So does a size of an attachment that its metadata does not list, which themes make.
 - Everything else under uploads (``cwicly/``, ``fonts/``, ``wpcodebox/``, private
   directories, unknowns) is packed into ``.wordpress-nix-backup/private.tar.gz`` for
   the JuiceFS volume (``site import --files``). Executables are never copied, except
@@ -65,6 +66,16 @@ def attachment_paths(attachments: dict[str, dict[str, str]]) -> set[str]:
             if isinstance(size, dict) and isinstance(size.get("file"), str):
                 out.add(directory + size["file"])
     return out
+
+
+SIZE_SUFFIX = re.compile(r"-\d+x\d+(\.\w+)$")
+
+
+def unlisted_sizes(local: Iterable[str], owned: set[str]) -> set[str]:
+    """The files named as a size of an attachment that its metadata does not list. Themes make
+    their own sizes (Aqua Resizer, matthewruddy's, WPBakery's), and a page links to them only
+    once it is rendered, so no URL in the database names them."""
+    return {x for x in local if (m := SIZE_SUFFIX.search(x)) and x[: m.start()] + m[1] in owned}
 
 
 def excluded(path: str, prefixes: Sequence[str]) -> bool:
@@ -228,11 +239,12 @@ def run_offload(args, rclone: Rclone, site_root: Path) -> int:
     # A page may show a file the media library does not know. db rewrite-urls sends its link to
     # the bucket like any other, so it must be there; the local copy stays too.
     links, kept = dumpmod.linked_uploads(args.dump), inventory(p, prefixes)["excludePrefixes"]
-    p.linked = [x for x in p.local if x in links and not excluded(x, kept)]
+    sizes = unlisted_sizes(p.local, atts)
+    p.linked = [x for x in p.local if (x in links or x in sizes) and not excluded(x, kept)]
     copied = sorted(p.offload + [x for x in p.linked if x not in set(in_bucket or ())])
     print(
         f"attachments: {len(p.offload)} to copy, {len(p.adopted)} already in {bucket}, {len(p.missing)} in neither; "
-        f"{len(p.linked)} more that pages link to; {len(p.local)} local file(s); "
+        f"{len(p.linked)} more that pages link to or that are unlisted sizes; {len(p.local)} local file(s); "
         f"{len(p.executables)} executable(s) refused",
         file=sys.stderr,
     )
