@@ -72,6 +72,22 @@ def activate_php(names: list[str]) -> str:
     )
 
 
+def keep_active(c, names: list[str], log) -> bool:
+    """Activate what is not active any more, until a fresh look finds nothing. A plugin that
+    rewrites the active list (NextGEN Gallery puts itself last) can, in a request that began
+    before ours, save the list as it was and so switch ours off again."""
+    for _ in range(5):
+        rc, out, err = c.wp(["eval", activate_php(names)])
+        if rc != 0:
+            log(f"site import: activating the platform's plugins failed: {err.strip()}")
+            return False
+        if not out.strip():
+            return True
+        log(f"activated: {', '.join(out.split())}")
+    log("site import: the platform's plugins do not stay active: something on the site switches them off")
+    return False
+
+
 def site_json(path: str) -> dict:
     try:
         return json.loads(Path(path).read_text())
@@ -127,11 +143,9 @@ def run_import(c: Container, args, site: dict, log=print) -> int:
             log(f"site import: deactivating dropPlugins failed: {err.strip()}")
             return 1
         log(f"deactivated: {', '.join(out.split()) or 'none active'}")
-    rc, out, err = c.wp(["eval", activate_php([p for p in PLATFORM_PLUGINS if p not in drops])])
-    if rc != 0:
-        log(f"site import: activating the platform's plugins failed: {err.strip()}")
+    platform = [p for p in PLATFORM_PLUGINS if p not in drops]
+    if not keep_active(c, platform, log):
         return 1
-    log(f"activated: {', '.join(out.split()) or 'none needed'}")
     if site.get("woocommerce"):
         c.wp(["option", "update", "woocommerce_file_download_method", "force"])
         log("woocommerce_file_download_method = force")
@@ -157,6 +171,8 @@ def run_import(c: Container, args, site: dict, log=print) -> int:
         if rc != 0:
             log(f"site import: wp {' '.join(argv)} failed: {err.strip()}")
             return 1
+    if not keep_active(c, platform, log):
+        return 1
     log("check: regenerate the Cwicly CSS (save once in the Cwicly editor) if the site uses Cwicly")
     return 0
 
