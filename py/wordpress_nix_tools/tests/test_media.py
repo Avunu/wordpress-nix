@@ -17,6 +17,11 @@ def test_attachment_paths():
     }
 
 
+def test_unlisted_sizes():
+    local = ["2024/01/a-300x400.jpg", "2024/01/a-300x400.bk.jpg", "2024/01/b-300x400.jpg", "2024/02/a-300x400.jpg"]
+    assert offload.unlisted_sizes(local, {"2024/01/a.jpg", "2024/01/c.jpg"}) == {"2024/01/a-300x400.jpg"}
+
+
 def test_attachment_paths_include_alternative_formats():
     def s(x):
         return f's:{len(x)}:"{x}";'
