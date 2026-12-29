@@ -157,6 +157,17 @@ def test_counts_and_delta_sql():
     assert rep.failed == ["rows b: legacy 2 v3 3"]
 
 
+def test_the_pull_master_stays_in_the_foreground():
+    argv = pull.master_args("/tmp/cm", "root@legacy")
+    assert "ControlPersist=no" in argv and argv[-2:] == ["-N", "root@legacy"]
+
+
+def test_counts_leave_out_elementors_caches():
+    sql = verify.counts_sql(["wpx_postmeta", "wpx_posts"], "wpx_")
+    assert "FROM `wpx_postmeta` WHERE `meta_key` IS NULL OR `meta_key` NOT IN ('_elementor_css'," in sql
+    assert "FROM `wpx_posts`;" in sql
+
+
 def test_counts_tolerate_the_audit_strip():
     sql = verify.counts_sql(["wpx_options", "wpx_posts"], "wpx_")
     assert "FROM `wpx_options` WHERE `option_name` NOT LIKE '\\_transient\\_%'" in sql

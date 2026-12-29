@@ -99,6 +99,13 @@ def ssh_args(cp: str) -> tuple[str, ...]:
     return ("ssh", "-o", "BatchMode=yes", "-o", "ControlMaster=no", "-o", f"ControlPath={cp}")
 
 
+def master_args(cp: str, host: str) -> list[str]:
+    """The master, in the foreground: with a ControlPersist in the user's ssh config it would
+    fork away and exit 0, which reads as a connection that ended."""
+    options = ("BatchMode=yes", "ControlMaster=yes", "ControlPersist=no", f"ControlPath={cp}")
+    return ["ssh", *(x for o in options for x in ("-o", o)), "-N", host]
+
+
 def master_check(cp: str, host: str) -> bool:
     argv = ["ssh", "-o", f"ControlPath={cp}", "-O", "check", host]
     return subprocess.run(argv, capture_output=True, check=False).returncode == 0
@@ -184,9 +191,7 @@ def cmd(args, runner=None) -> int:
     master = None
     try:
         if runner is None:
-            master = subprocess.Popen(
-                ["ssh", "-o", "BatchMode=yes", "-o", "ControlMaster=yes", "-o", f"ControlPath={cp}", "-N", args.host]
-            )
+            master = subprocess.Popen(master_args(cp, args.host))
             wait_for_master(master, cp, args.host)
         if not args.db_only:
             prov["codePulledAt"] = now()
