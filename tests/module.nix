@@ -34,6 +34,8 @@
 # are refused over HTTP.
 {
   pkgs,
+  # nix-devops's lib.testDisks: the VMs' disks do not fsync on the build host.
+  testDisks,
   wordpressModule,
   mkBedrockSite,
 }:
@@ -92,6 +94,7 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "wordpress-nix";
+  defaults = testDisks.module;
 
   nodes = {
     site =

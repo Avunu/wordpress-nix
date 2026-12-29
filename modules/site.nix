@@ -204,6 +204,7 @@ in
           # ci / smoke: the VM. `ci / flake` builds every other check.
           smoke = import ../lib/site-smoke.nix {
             inherit pkgs;
+            inherit (localFlake.inputs.nix-devops.lib) testDisks;
             wordpressModule = localFlake.nixosModules.default;
             package = site;
           };
