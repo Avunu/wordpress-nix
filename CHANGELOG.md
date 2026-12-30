@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.4.1](https://github.com/Avunu/wordpress-nix/compare/v3.4.0...v3.4.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **legacy:** pull works with ControlPersist; verify leaves out Elementor's caches ([#153](https://github.com/Avunu/wordpress-nix/issues/153)) ([cb58530](https://github.com/Avunu/wordpress-nix/commit/cb58530370d30275e85fb6b78564a3926875b60b))
+* **media:** copy an image's alternative formats to the bucket ([#150](https://github.com/Avunu/wordpress-nix/issues/150)) ([3db7f66](https://github.com/Avunu/wordpress-nix/commit/3db7f663abef30d3d7c96d1ac18c3e484e52361d))
+* **media:** copy the image sizes a theme made itself ([#152](https://github.com/Avunu/wordpress-nix/issues/152)) ([e2ff032](https://github.com/Avunu/wordpress-nix/commit/e2ff03276e69a83b794814e42f8bc971f11b6f6a))
+* **site:** the import makes sure its plugins stay active ([#151](https://github.com/Avunu/wordpress-nix/issues/151)) ([0ca0860](https://github.com/Avunu/wordpress-nix/commit/0ca08601c5026d5bc3a21b9ec6ca8d7a3726a758))
+* **tools:** build with flit_core 4 too ([#155](https://github.com/Avunu/wordpress-nix/issues/155)) ([b4e349b](https://github.com/Avunu/wordpress-nix/commit/b4e349ba09dd8733802aa620018eee81d9a7f091))
+
 ## [3.4.0](https://github.com/Avunu/wordpress-nix/compare/v3.3.0...v3.4.0) (2026-12-29)
 
 
