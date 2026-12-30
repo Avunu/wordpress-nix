@@ -311,6 +311,9 @@ pkgs.testers.runNixOSTest {
         assert php("echo WC_LOG_HANDLER;") == "WC_Log_Handler_DB"
         assert php("var_export(S3_DIRECT_UPLOADS);") == "true"
         assert php('echo apply_filters("admin_memory_limit", WP_MAX_MEMORY_LIMIT);') == "384M"
+        # wp-cli starts with its own limit.
+        cli = wp("--skip-wordpress --exec='echo ini_get(\"memory_limit\").PHP_EOL;' cli version")
+        assert cli.splitlines()[0] == "512M", cli
         # Executable uploads are refused before they are stored.
         assert php('echo apply_filters("wp_handle_upload_prefilter", ["name" => "x.php.jpg"])["error"] ?? "none";') != "none"
         assert php('echo apply_filters("wp_handle_upload_prefilter", ["name" => "x.jpg"])["error"] ?? "none";') == "none"
