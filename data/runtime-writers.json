@@ -17,7 +17,7 @@
     "give-pdf-receipts": {"writes": [], "mpdf": true, "note": "mPDF temp directory inside the plugin: needs a temp-dir filter or the plugin is dropped"}
   },
   "localPrefixes": ["cwicly", "fonts", "wpcodebox", "fluentform"],
-  "privatePrefixes": ["woocommerce_uploads", "gravity_forms", "wpo_wcpdf*", "wc-logs", "fluentform/temp"],
-  "excludePrefixes": ["cwicly", "fonts", "wpcodebox", "woocommerce_uploads", "fluentform", "gravity_forms", "wpo_wcpdf*", "wc-logs", "woo-product-feed-pro", "rank-math", "cleantalk_fw_files", "wp-sheet-editor", "nsl_avatars", "wp-webhooks-pro", "dpwap_logs"],
+  "privatePrefixes": ["woocommerce_uploads", "gravity_forms", "wpo_wcpdf*", "wc-logs", "fluentform/temp", "download-manager-files", "wpdm-cache"],
+  "excludePrefixes": ["cwicly", "fonts", "wpcodebox", "woocommerce_uploads", "fluentform", "gravity_forms", "wpo_wcpdf*", "wc-logs", "woo-product-feed-pro", "rank-math", "cleantalk_fw_files", "wp-sheet-editor", "nsl_avatars", "wp-webhooks-pro", "dpwap_logs", "download-manager-files", "wpdm-cache"],
   "wpcodeboxStub": "<?php die();"
 }

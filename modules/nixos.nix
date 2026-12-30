@@ -685,6 +685,9 @@ in
         "wpo_wcpdf*"
         "wc-logs"
         "fluentform/temp"
+        # WordPress Download Manager: every restricted file, and the packages zipped from them.
+        "download-manager-files"
+        "wpdm-cache"
       ];
       description = ''
         Directories under uploads HTTP never reaches (403): private downloads

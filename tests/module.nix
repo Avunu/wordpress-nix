@@ -254,12 +254,14 @@ pkgs.testers.runNixOSTest {
         site.succeed(
             "cd /var/lib/wordpress/uploads && install -d -o wordpress -g wordpress 2024/01 cwicly woocommerce_uploads"
             " && echo '<?php echo 1;' > 2024/01/x.php && echo '<?php echo 1;' > x.phtml"
+            " && install -d -o wordpress -g wordpress wpdm-cache && echo zip > wpdm-cache/a.zip"
             " && echo zip > woocommerce_uploads/a.zip && echo 'body{}' > cwicly/x.css"
             " && chown -R wordpress:wordpress ."
         )
         assert request("/app/uploads/2024/01/x.php") == "403"
         assert request("/app/uploads/x.phtml") == "403"
         assert request("/app/uploads/woocommerce_uploads/a.zip") == "403"
+        assert request("/app/uploads/wpdm-cache/a.zip") == "403"
         assert request("/app/uploads/cwicly/x.css") == "200"
         assert request("/wp-content/uploads/2024/01/a.jpg") == "301"
         assert request("/wp-content/uploads/2024/01/a.jpg", "%{redirect_url}") == "https://media.example.org/2024/01/a.jpg"

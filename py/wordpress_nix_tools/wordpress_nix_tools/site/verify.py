@@ -180,7 +180,12 @@ def http_checks(report: Report, http: Http, base: str, domain: str, *, media_url
     def status(path: str) -> tuple[int, str, str]:
         return http(base + path, domain)
 
-    code, _, body = status("/")
+    code, loc, body = status("/")
+    to = urlparse(loc)
+    if code in (301, 302, 307, 308) and to.hostname in (domain, urlparse(base).hostname) and to.path not in ("", "/"):
+        # A site may send its homepage to one of its own pages.
+        report.notes.append(f"GET / → {code} {to.path}")
+        code, _, body = status(to.path)
     report.check(code == 200, f"GET / → {code}")
     report.check(f"//{media}/" in body or "wp-content/uploads" not in body, f"homepage media on {media}")
     for path, want in (
