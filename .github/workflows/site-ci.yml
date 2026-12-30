@@ -100,7 +100,7 @@ jobs:
       contents: read
       id-token: write # the push to a niks3 cache (a push to the integration branch only)
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -161,7 +161,7 @@ jobs:
       # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -206,7 +206,7 @@ jobs:
 
       - if: steps.cache.outputs.write == 'true' && steps.cache.outputs.kind == 'niks3'
         name: Push the vendor tree to the niks3 cache
-        uses: Avunu/nix-devops/.github/actions/nix-cache@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
         with:
           push: ${{ runner.temp }}/vendor-out
           url: ${{ secrets.NIX_CACHE_URL }}
@@ -218,7 +218,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -265,7 +265,7 @@ jobs:
       # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -282,7 +282,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
 
       # The history: `wordpress-nix audit --base-rev` reads the merge-base's lock and plugins.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -329,7 +329,7 @@ jobs:
       # action's accept-flake-config lets Nix read. After the installer: it writes NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
