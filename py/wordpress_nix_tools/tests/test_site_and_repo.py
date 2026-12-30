@@ -1,11 +1,14 @@
 """site import, verify's pieces, repo adopt and legacy survey, with recorded runners."""
 
 import json
+import os
+import subprocess
 from types import SimpleNamespace
 
 import pytest
 from fakes import Recorder
 from wordpress_nix_tools import repo_adopt
+from wordpress_nix_tools.common.remote import Remote
 from wordpress_nix_tools.legacy import model, pull, survey
 from wordpress_nix_tools.site import importer, verify
 from wordpress_nix_tools.site.node import Container, find_node
@@ -348,3 +351,36 @@ def test_pull_waits_for_the_control_master():
     with pytest.raises(pull.RemoteError, match="no control socket"):
         pull.wait_for_master(Master(), "/tmp/cm", "legacy", check=lambda cp, h: False, timeout=1, sleep=lambda s: None)
     assert "ControlMaster=no" in pull.ssh_args("/tmp/cm")
+
+
+def test_a_skipped_table_reaches_mysqldump_with_its_database(tmp_path):
+    fakes = {
+        "php": "printf '[client]\\n#db=shop\\n'",
+        "mysqldump": "printf '%s\\n' \"$@\"",
+    }
+    for name, body in fakes.items():
+        (tmp_path / name).write_text(f"#!/bin/sh\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+
+    def host(argv, stdin):
+        # What sshd does with the last word: a shell runs it.
+        env = {"PATH": f"{tmp_path}:{os.environ['PATH']}"}
+        p = subprocess.run(
+            ["bash", "-c", argv[-1]],
+            input=stdin,
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        return p.returncode, p.stdout, p.stderr.decode()
+
+    out = tmp_path / "dump.sql"
+    for skip in ([], ["wp_e_events", "wp_logs"]):
+        pull.dump_to(Remote("legacy", runner=host), str(tmp_path), out, skip=skip, stream=False)
+        ignored = [f"--ignore-table=shop.{t}" for t in skip]
+        assert out.read_text().split() == [
+            "--defaults-file=/dev/fd/3",
+            *ignored,
+            *pull.MYSQLDUMP_ARGS,
+            "shop",
+        ]

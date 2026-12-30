@@ -11,7 +11,8 @@
   on a file descriptor (never argv, never a file on the host). The working copy is
   ``.wordpress-nix-backup/dump.sql`` (0600); the full raw dump is also kept as
   evidence, encrypted with age to ``--age-recipient`` (or
-  ``WORDPRESS_NIX_AGE_RECIPIENT``).
+  ``WORDPRESS_NIX_AGE_RECIPIENT``). ``--skip-table T`` leaves a table out, for one the
+  host's database can no longer read (mysqldump stops at it); provenance.json names it.
 - ``survey.json`` beside it, so ``wordpress-init`` knows the active set.
 
 Nothing is written on the legacy host.
@@ -25,7 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -80,10 +81,13 @@ opts=$(php -r '
 ')
 db=$(printf '%s\n' "$opts" | sed -n 's/^#db=//p')
 shift
+# --skip-table=T, one per table, first: mysqldump wants the database's name in it.
+skip=()
+while [[ ${1:-} == --skip-table=* ]]; do skip+=("--ignore-table=$db.${1#*=}"); shift; done
 exec 3<<<"$opts"
 # --defaults-file, not -extra-file: the login user's ~/.my.cnf is read after an
 # extra file, and its user= (root on xCloud hosts) would replace the site's.
-exec mysqldump --defaults-file=/dev/fd/3 "$@" "$db"
+exec mysqldump --defaults-file=/dev/fd/3 ${skip[@]+"${skip[@]}"} "$@" "$db"
 """
 
 
@@ -142,10 +146,11 @@ def rsync_argv(host: str, path: str, into: Path, cp: str) -> list[str]:
     return [*argv, f"{host}:{path.rstrip('/')}/", f"{into}/"]
 
 
-def dump_to(remote: Remote, path: str, out: Path, *, stream: bool = True) -> str:
+def dump_to(remote: Remote, path: str, out: Path, *, skip: Sequence[str] = (), stream: bool = True) -> str:
     """mysqldump to OUT (0600), streamed through a pipe (``stream``) or through the
     remote's runner (the tests' fake); its sha256."""
-    cmd = remote.argv("bash -s -- " + " ".join(shlex.quote(a) for a in (path, *MYSQLDUMP_ARGS)))
+    argv = (path, *(f"--skip-table={t}" for t in skip), *MYSQLDUMP_ARGS)
+    cmd = remote.argv("bash -s -- " + " ".join(shlex.quote(a) for a in argv))
     out.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     h = hashlib.sha256()
@@ -203,8 +208,10 @@ def cmd(args, runner=None) -> int:
             prov["codeExcludes"] = list(RSYNC_EXCLUDES)
         prov["dumpTakenAt"] = now()
         dump = backup / "dump.sql"
-        prov["dumpSha256"] = dump_to(remote, args.path, dump, stream=runner is None)
+        prov["dumpSha256"] = dump_to(remote, args.path, dump, skip=args.skip_table, stream=runner is None)
         prov["mysqldump"] = list(MYSQLDUMP_ARGS)
+        if args.skip_table:
+            prov["skippedTables"] = list(args.skip_table)
         recipient = args.age_recipient or os.environ.get("WORDPRESS_NIX_AGE_RECIPIENT", "")
         stamp = prov["dumpTakenAt"].replace(":", "").replace("-", "")
         evidence = backup / f"dump-{stamp}.sql.age"

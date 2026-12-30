@@ -18,7 +18,7 @@ Environment: `WORDPRESS_NIX_CLOUDFLARE_TOKEN` (the multi-account provisioning to
 |---|---|
 | `legacy survey <host> --path P [--json\|--csv] [--compare <survey.json>]` | Versions (WordPress, PHP, MariaDB), multisite, prefix, locale, plugins and themes with versions and the active set, `wp core\|plugin verify-checksums` when wp-cli exists, administrators, uploads (size, directories, PHP files), Woo, DB size, `information_schema` triggers, routines, events and views with their definitions, xCloud, and the zone's Cloudflare status (full setup, account, token reach, rules, APO). `--compare` exits 1 on any change in core, plugin or theme versions or the active set. |
 | `legacy survey <host> --root /var/www --fleet [--csv]` | One row per site, with the complexity score. |
-| `legacy pull <host> --path P --into DIR [--db-only] [--age-recipient R]` | Code rsync (no uploads, caches, wflogs, drop-ins, logs) and `mysqldump --single-transaction --triggers --routines --events --hex-blob` in one SSH session (a ControlMaster); `dump.sql` (0600), the age-encrypted evidence copy, `survey.json` and `provenance.json` (both timestamps) in `DIR/.wordpress-nix-backup/`. |
+| `legacy pull <host> --path P --into DIR [--db-only] [--skip-table T] [--age-recipient R]` | Code rsync (no uploads, caches, wflogs, drop-ins, logs) and `mysqldump --single-transaction --triggers --routines --events --hex-blob` in one SSH session (a ControlMaster); `dump.sql` (0600), the age-encrypted evidence copy, `survey.json` and `provenance.json` (both timestamps) in `DIR/.wordpress-nix-backup/`. `--skip-table` (repeatable) leaves out a table the host's database can no longer read. |
 
 ## db
 

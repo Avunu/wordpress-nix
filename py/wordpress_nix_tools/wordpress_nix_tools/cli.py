@@ -56,6 +56,7 @@ def register_legacy(subparsers, product) -> None:
     p.add_argument("--into", required=True, metavar="DIR")
     p.add_argument("--db-only", action="store_true", help="the dump and survey only (cutover day)")
     p.add_argument("--age-recipient", help="encrypt the evidence dump to this age recipient or recipients file")
+    p.add_argument("--skip-table", action="append", default=[], metavar="T", help="leave out a table the host cannot read")
     p.set_defaults(func=_run("legacy.pull"))
 
 
