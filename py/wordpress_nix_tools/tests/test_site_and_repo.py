@@ -230,6 +230,16 @@ def test_http_checks():
     )
     assert rep.failed == [], rep.failed
 
+    # A homepage that leads to one of the site's own pages is that page; another host's is not.
+    home = answers["/"]
+    answers["/files/"] = home
+    for to, failed in (("https://fine.example/files/", 0), ("https://other.example/files/", 1), ("https://fine.example/", 1)):
+        rep = verify.Report()
+        page = {**answers, "/": (301, to, "")}
+        base = "https://fine.example"
+        verify.http_checks(rep, lambda u, host, page=page: page[u.removeprefix("https://fine.example")], base, "fine.example")
+        assert len(rep.failed) == failed, (to, rep.failed)
+
     # Media elsewhere than media.<domain>: the site says where.
     for path in ("/", "/wp-content/uploads/2024/01/wordpress-nix-probe.jpg"):
         answers[path] = tuple(str(v).replace("media.fine.example", "fine-media.host.example") if v != answers[path][0] else v for v in answers[path])
