@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.5.0](https://github.com/Avunu/wordpress-nix/compare/v3.4.1...v3.5.0) (2026-12-30)
+
+
+### Features
+
+* **media:** leave an image optimizer's unused copies behind ([#161](https://github.com/Avunu/wordpress-nix/issues/161)) ([f817421](https://github.com/Avunu/wordpress-nix/commit/f817421908116adcca26cfb893dc1de6f947533d))
+
+
+### Bug Fixes
+
+* **module:** give wp-cli its own memory limit ([#157](https://github.com/Avunu/wordpress-nix/issues/157)) ([01c23b7](https://github.com/Avunu/wordpress-nix/commit/01c23b7cc374a869e1d779a0148d281aa0388525))
+* **module:** keep WordPress Download Manager's files private ([#160](https://github.com/Avunu/wordpress-nix/issues/160)) ([bfa50b7](https://github.com/Avunu/wordpress-nix/commit/bfa50b73780656264a401bc5e5fcfb7fad526161))
+
 ## [3.4.1](https://github.com/Avunu/wordpress-nix/compare/v3.4.0...v3.4.1) (2026-12-30)
 
 
