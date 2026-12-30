@@ -73,13 +73,14 @@ from the environment through `mu-plugins/platform-environment.php`.
 
 ## Profiles
 
-| `profile` | `threads` (FrankenPHP) | `memoryLimit` | `WP_MAX_MEMORY_LIMIT` | InnoDB pool | fits |
-|---|---|---|---|---|---|
-| `brochure` | 3 | 192M | 384M | 256M | 1280 MiB |
-| `woocommerce` | 4 | 384M | 768M | 384M | 2560 MiB |
+| `profile` | `threads` (FrankenPHP) | `memoryLimit` | `WP_MAX_MEMORY_LIMIT` | `cliMemoryLimit` | InnoDB pool | fits |
+|---|---|---|---|---|---|---|
+| `brochure` | 3 | 192M | 384M | 512M | 256M | 1280 MiB |
+| `woocommerce` | 4 | 384M | 768M | 768M | 384M | 2560 MiB |
 
-`threads` and `memoryLimit` are options of their own (defaulting to the
-profile's), the InnoDB pool is a `mkDefault`, and `WP_MAX_MEMORY_LIMIT` a
+`threads`, `memoryLimit` and `cliMemoryLimit` (wp-cli: `wp`, migrate and cron,
+which compile every plugin on every run) are options of their own (defaulting
+to the profile's), the InnoDB pool is a `mkDefault`, and `WP_MAX_MEMORY_LIMIT` a
 setting. Under memory pressure the kernel kills PHP, never the database:
 `oomScoreAdjust.database` (-500, mysql) and `oomScoreAdjust.php` (+300,
 frankenphp, migrate, cron).

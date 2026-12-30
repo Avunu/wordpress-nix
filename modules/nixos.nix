@@ -70,12 +70,14 @@ let
       threads = 3;
       memoryLimit = "192M";
       maxMemoryLimit = "384M";
+      cliMemoryLimit = "512M";
       innodbBufferPool = "256M";
     };
     woocommerce = {
       threads = 4;
       memoryLimit = "384M";
       maxMemoryLimit = "768M";
+      cliMemoryLimit = "768M";
       innodbBufferPool = "384M";
     };
   };
@@ -157,6 +159,12 @@ let
   # FrankenPHP's embedded PHP does not inherit the CLI wrapper's compiled-in
   # scan directory; set it explicitly, for both.
   phpIniScanDir = "${php}/lib:${moduleIni}";
+
+  # wp-cli compiles every plugin on every run (no opcache), which alone can take
+  # more than a request's memory_limit. Read after moduleIni, so it wins.
+  cliIni = pkgs.writeTextDir "wordpress-nix-cli.ini" ''
+    memory_limit = ${cfg.cliMemoryLimit}
+  '';
 
   # ---- Bedrock's environment --------------------------------------------
   #
@@ -337,6 +345,9 @@ let
     PHP_INI_SCAN_DIR = phpIniScanDir;
     TMPDIR = "/tmp";
   };
+  cliEnv = serviceEnv // {
+    PHP_INI_SCAN_DIR = "${phpIniScanDir}:${cliIni}";
+  };
 
   wp = "${getExe wpCli} --path=${wpPath}";
 
@@ -345,7 +356,7 @@ let
   #   runuser -u wordpress -- wp option get home
   wpWrapper = pkgs.writeShellScriptBin "wp" ''
     ${lib.concatStringsSep "\n" (
-      lib.mapAttrsToList (k: v: "export ${k}=${lib.escapeShellArg v}") serviceEnv
+      lib.mapAttrsToList (k: v: "export ${k}=${lib.escapeShellArg v}") cliEnv
     )}
     exec ${wp} "$@"
   '';
@@ -628,6 +639,13 @@ in
       default = profile.memoryLimit;
       defaultText = lib.literalExpression "the profile's";
       description = "PHP's memory_limit, per thread.";
+    };
+
+    cliMemoryLimit = mkOption {
+      type = types.str;
+      default = profile.cliMemoryLimit;
+      defaultText = lib.literalExpression "the profile's";
+      description = "PHP's memory_limit for wp-cli: `wp`, migrate and cron.";
     };
 
     oomScoreAdjust = {
@@ -1046,7 +1064,7 @@ in
       after = [ "wordpress-init.service" ] ++ optional dbLocal "mysql.service";
       requires = [ "wordpress-init.service" ] ++ optional dbLocal "mysql.service";
       path = phpPath;
-      environment = serviceEnv;
+      environment = cliEnv;
       # A new build migrates on the switch that deploys it.
       restartTriggers = [ cfg.package ];
       serviceConfig = {
@@ -1110,7 +1128,7 @@ in
       after = [ "frankenphp.service" ];
       requires = [ "wordpress-init.service" ];
       path = phpPath;
-      environment = serviceEnv;
+      environment = cliEnv;
       serviceConfig = {
         Type = "oneshot";
         User = cfg.user;
