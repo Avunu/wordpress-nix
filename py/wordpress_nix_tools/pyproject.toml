@@ -7,7 +7,7 @@
 # nix as subprocesses, and to the Cloudflare and wordpress.org APIs with urllib. The
 # site standards (managed files, profiles) live under wordpress_nix_tools/standards/.
 [build-system]
-requires = ["flit_core >=3.4,<4"]
+requires = ["flit_core >=3.4,<5"]
 build-backend = "flit_core.buildapi"
 
 [project]
