@@ -120,3 +120,39 @@ def test_a_linked_file_outside_the_library_goes_to_the_bucket(tmp_path):
     assert copied == [("copy", bucket), ("check", bucket), ("copy", local)]
     inv = json.loads((tmp_path / ".wordpress-nix-backup/inventory.json").read_text())
     assert inv["attachments"] == {"offloaded": 1, "adopted": 0, "missing": 0, "linked": 2}
+
+
+def test_unused_image_copies_stay_behind(tmp_path):
+    path = tmp_path / "dump.sql"
+    path.write_text(
+        "INSERT INTO `wp_x` VALUES ('{\\\\\"f\\\\\":\\\\\"used.png.webp\\\\\"}','https:\\\\/\\\\/x.example\\\\/My%20Barn.jpg.webp');\n"
+    )
+    copies = [
+        "a.jpg.webp",
+        "a.bk.jpg",
+        "2024/b-1x1.PNG.avif",
+        "used.png.webp",
+        "My Barn.jpg.webp",
+        "alone.jpg.webp",
+        "c.webp",
+    ]
+    source = [*copies, "a.jpg", "2024/b-1x1.PNG", "used.png", "My Barn.jpg"]
+    assert offload.unused_copies(copies, source, path) == {"a.jpg.webp", "a.bk.jpg", "2024/b-1x1.PNG.avif"}
+
+
+def test_backup_archives_stay_behind(tmp_path):
+    path = tmp_path / "dump.sql"
+    path.write_text(DUMP)
+    source = ["2024/01/a.jpg", "2024/01/a.jpg.webp", "keep.json", "backwpup-c33c0c-backups/old.zip"]
+    packed = []
+
+    def rclone(argv):
+        if argv[0] == "lsf":
+            return 0, "\n".join(source)
+        if argv[0] == "copy" and not argv[-1].startswith("r2:"):
+            packed.extend(open(argv[argv.index("--files-from-raw") + 1]).read().split("\n")[:-1])
+        return 0, ""
+
+    args = SimpleNamespace(slug="x", path="/srv", dump=str(path), prefix="wp_", adopt=False, bucket="b", dry_run=False)
+    assert offload.run_offload(args, rclone, tmp_path) == 0
+    assert packed == ["keep.json"]

@@ -99,6 +99,25 @@ def linked_uploads(path: str | Path) -> set[str]:
     return out
 
 
+IMAGE_COPY_NAME = re.compile(r"[^\s\"'<>?#\\/,;:&|(){}\[\]]+\.(?:bk\.[a-z]+|(?:jpe?g|png|gif)\.(?:webp|avif))", re.I)
+
+
+def image_copy_names(text: str) -> set[str]:
+    """The names in TEXT like ``a.bk.jpg`` or ``a.jpg.webp``; of one with a space, the last word."""
+    return {unquote(m).rsplit(" ", 1)[-1] for m in IMAGE_COPY_NAME.findall(text)}
+
+
+def named_image_copies(path: str | Path) -> set[str]:
+    """Those names anywhere in the dump, in a URL or not."""
+    out: set[str] = set()
+    with open_dump(path) as f:
+        for line in f:
+            low = line.lower()
+            if ".bk." in low or ".webp" in low or ".avif" in low:
+                out |= image_copy_names(line)
+    return out
+
+
 def open_dump(path: str | Path):
     return open(path, encoding="utf-8", errors="surrogateescape")
 

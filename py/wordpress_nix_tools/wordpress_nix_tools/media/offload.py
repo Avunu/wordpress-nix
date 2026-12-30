@@ -15,6 +15,9 @@
   directories, unknowns) is packed into ``.wordpress-nix-backup/private.tar.gz`` for
   the JuiceFS volume (``site import --files``). Executables are never copied, except
   the exact WPCodeBox stub, and are reported.
+- Left out, and counted: the copies an image optimizer put beside a picture
+  (``a.bk.jpg``, ``a.jpg.webp``) when the picture is there and the database names no such
+  copy, and a backup plugin's archives (data/runtime-writers.json ``backupPrefixes``).
 - ``inventory.json`` records the directory classes; it feeds ``db rewrite-urls
   --exclude-prefix-from``.
 - ``--adopt`` (automatic when the legacy config defines ``S3_BUCKET``): attachments
@@ -90,6 +93,24 @@ def unlisted_sizes(local: Iterable[str], owned: set[str]) -> set[str]:
     their own sizes (Aqua Resizer, matthewruddy's, WPBakery's), and a page links to them only
     once it is rendered, so no URL in the database names them."""
     return {x for x in local if (m := SIZE_SUFFIX.search(x)) and x[: m.start()] + m[1] in owned}
+
+
+IMAGE_COPY = re.compile(r"^(?P<bk>.*)\.bk(?P<ext>\.[a-z]+)$|^(?P<whole>.*\.(?:jpe?g|png|gif))\.(?:webp|avif)$", re.I)
+
+
+def unused_copies(local: Iterable[str], source: Iterable[str], dump: str | Path) -> set[str]:
+    """What an image optimizer left beside a picture that is itself there: the file it replaced
+    (``a.bk.jpg``) and other formats of it (``a.jpg.webp``). Not one whose name is in the dump."""
+    there = set(source)
+    copies = {}
+    for x in local:
+        m = IMAGE_COPY.match(x)
+        if m and (m["whole"] or f"{m['bk']}{m['ext']}") in there:
+            copies[x] = dumpmod.image_copy_names(x.rsplit("/", 1)[-1])
+    if not copies:
+        return set()
+    named = dumpmod.named_image_copies(dump)
+    return {x for x, names in copies.items() if not names or not names <= named}
 
 
 def excluded(path: str, prefixes: Sequence[str]) -> bool:
@@ -255,10 +276,15 @@ def run_offload(args, rclone: Rclone, site_root: Path) -> int:
     links, kept = dumpmod.linked_uploads(args.dump), inventory(p, prefixes)["excludePrefixes"]
     sizes = unlisted_sizes(p.local, atts)
     p.linked = [x for x in p.local if (x in links or x in sizes) and not excluded(x, kept)]
+    skipped = unused_copies(p.local, source, args.dump) - set(p.linked)
+    backups = data.load("runtime-writers").get("backupPrefixes", [])
+    skipped |= {x for x in p.local if excluded(x, backups)} - set(p.linked)
+    p.local = [x for x in p.local if x not in skipped]
     copied = sorted(p.offload + [x for x in p.linked if x not in set(in_bucket or ())])
     print(
         f"attachments: {len(p.offload)} to copy, {len(p.adopted)} already in {bucket}, {len(p.missing)} in neither; "
         f"{len(p.linked)} more that pages link to or that are unlisted sizes; {len(p.local)} local file(s); "
+        f"{len(skipped)} unused image copies and backups left out; "
         f"{len(p.executables)} executable(s) refused",
         file=sys.stderr,
     )
