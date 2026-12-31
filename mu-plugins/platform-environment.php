@@ -429,6 +429,40 @@ if ( 'production' !== wp_get_environment_type() && wp_platform_env_flag( 'WORDPR
 }
 
 /*
+ * ---- asset addresses made from file paths ------------------------------------------
+ *
+ * Some plugins turn a file's path into its address by replacing ABSPATH with the
+ * site's (Download Manager's login form does). Bedrock keeps wp-content outside
+ * ABSPATH, so nothing is replaced and the page asks for `<site>/<path on the
+ * server>`. Put the content URL back in front of what is below the content folder.
+ */
+if ( ! function_exists( 'wp_platform_asset_url_from_path' ) ) {
+	/**
+	 * The address of an enqueued file that was given as a path on the server.
+	 *
+	 * @param mixed $src The style's or script's address.
+	 * @return mixed The corrected address, or $src when it holds no such path.
+	 */
+	function wp_platform_asset_url_from_path( $src ) {
+		if ( ! is_string( $src ) ) {
+			return $src;
+		}
+		$content = wp_normalize_path( untrailingslashit( WP_CONTENT_DIR ) ) . '/';
+		$at      = strpos( $src, $content );
+		if ( false === $at ) {
+			return $src;
+		}
+		$before = untrailingslashit( substr( $src, 0, $at ) );
+		if ( ! in_array( $before, array( '', untrailingslashit( site_url() ), untrailingslashit( home_url() ) ), true ) ) {
+			return $src;
+		}
+		return content_url( substr( $src, $at + strlen( $content ) ) );
+	}
+}
+add_filter( 'style_loader_src', 'wp_platform_asset_url_from_path', 5 );
+add_filter( 'script_loader_src', 'wp_platform_asset_url_from_path', 5 );
+
+/*
  * ---- path-scoped Cloudflare Access --------------------------------------------------
  *
  * When the site's admin paths are behind an Access application, a request that
