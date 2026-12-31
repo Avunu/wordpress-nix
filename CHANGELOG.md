@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.5.1](https://github.com/Avunu/wordpress-nix/compare/v3.5.0...v3.5.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **cutover:** replace a database whose tables refer to each other ([#163](https://github.com/Avunu/wordpress-nix/issues/163)) ([ac626f3](https://github.com/Avunu/wordpress-nix/commit/ac626f36b84bb1b60fa14ca381ecc1d79a1c8564))
+* **module:** serve assets enqueued by their path on the server ([#162](https://github.com/Avunu/wordpress-nix/issues/162)) ([b336dbb](https://github.com/Avunu/wordpress-nix/commit/b336dbb636108227b1e6bdd3aee37d1ae1af7c5f))
+
 ## [3.5.0](https://github.com/Avunu/wordpress-nix/compare/v3.4.1...v3.5.0) (2026-12-30)
 
 
