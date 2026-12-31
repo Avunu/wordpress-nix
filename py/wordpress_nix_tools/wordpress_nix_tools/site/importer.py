@@ -2,8 +2,8 @@
 (plan §8.6).
 
 1. Finds the node running the site (node.py).
-2. Refuses when ``wp core is-installed`` succeeds and ``--replace`` was not given;
-   with ``--replace`` it first runs ``cluster-backup <slug>`` on the node.
+2. Refuses when the database holds tables and ``--replace`` was not given; with
+   ``--replace`` it first runs ``cluster-backup <slug>`` on the node, then drops them.
 3. Streams the audited dump into ``wp db import -``, and the JuiceFS tarball into
    ``tar -xz -C /var/lib/wordpress/uploads`` (``--files``), as ``wordpress``.
 4. Confirms the database carries no trigger, routine, event or view.
@@ -42,6 +42,18 @@ NO_EXECUTABLES_SQL = (
     "(SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE()),"
     "(SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE())"
 )
+
+
+TABLES_SQL = (
+    "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'"
+)
+
+
+def drop_tables_sql(names: list[str]) -> str:
+    """Drop NAMES in one session without foreign-key checks: some plugins' tables refer to
+    each other, and dropped one by one in name order the first of them is refused."""
+    listed = ", ".join("`" + n.replace("`", "``") + "`" for n in names)
+    return f"SET SESSION foreign_key_checks = 0; DROP TABLE IF EXISTS {listed};"
 
 
 def deactivate_php(names: list[str]) -> str:
@@ -96,19 +108,26 @@ def site_json(path: str) -> dict:
 
 
 def run_import(c: Container, args, site: dict, log=print) -> int:
-    rc, _, _ = c.wp(["core", "is-installed"])
-    if rc == 0 and not args.replace:
+    # The tables themselves decide: an import that stopped halfway leaves a database
+    # WordPress cannot load, and one that `wp db clean` (which loads it) cannot empty.
+    installed, _, _ = c.wp(["core", "is-installed"])
+    rc, out, err = c.wp(["db", "query", TABLES_SQL, "--skip-column-names"])
+    if rc != 0:
+        log(f"site import: listing the database's tables failed: {err.strip()}")
+        return 3
+    tables = [name for name in out.splitlines() if name.strip()]  # wp ends its output with an empty line
+    if (installed == 0 or tables) and not args.replace:
         log(f"site import: {args.slug} already has a WordPress database; pass --replace (a cluster-backup runs first)")
         return 1
-    if rc == 0:
+    if tables:
         brc, _, err = c.host(f"cluster-backup {args.slug}")
         if brc != 0:
             log(f"site import: cluster-backup {args.slug} failed: {err.strip()}")
             return 3
         log("cluster-backup: done")
-        rc2, _, err = c.wp(["db", "clean", "--yes"])
-        if rc2 != 0:
-            log(f"site import: wp db clean failed: {err.strip()}")
+        rc, _, err = c.wp(["db", "query", drop_tables_sql(tables)])
+        if rc != 0:
+            log(f"site import: emptying the database failed: {err.strip()}")
             return 3
 
     if c.stream(["wp", "db", "import", "-"], args.dump) != 0:
