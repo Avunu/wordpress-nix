@@ -319,6 +319,15 @@ pkgs.testers.runNixOSTest {
         # Executable uploads are refused before they are stored.
         assert php('echo apply_filters("wp_handle_upload_prefilter", ["name" => "x.php.jpg"])["error"] ?? "none";') != "none"
         assert php('echo apply_filters("wp_handle_upload_prefilter", ["name" => "x.jpg"])["error"] ?? "none";') == "none"
+
+        # An asset enqueued by its path on the server is served from the content URL.
+        enqueued = php(
+            'wp_enqueue_style("by-path", str_replace(ABSPATH, site_url("/"), WP_CONTENT_DIR . "/plugins/a/b.css"), [], "1");'
+            'ob_start(); wp_styles()->do_items(["by-path"]); echo ob_get_clean();'
+        )
+        assert php('echo content_url("/plugins/a/b.css?ver=1");') in enqueued, enqueued
+        assert "/nix/store" not in enqueued, enqueued
+        assert php('echo apply_filters("style_loader_src", "https://cdn.example/x.css?f=" . WP_CONTENT_DIR . "/y", "x");').startswith("https://cdn.example/x.css?f=/")
         # Development-only plugins never load in production.
         assert php('echo json_encode(wp_platform_filter_active_plugins(["wpcodebox2/wpcodebox2.php", "two-factor/two-factor.php"]));') \
             == '["two-factor\\/two-factor.php"]'
