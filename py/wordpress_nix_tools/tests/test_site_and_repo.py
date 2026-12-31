@@ -43,7 +43,7 @@ def test_import_sequence_on_staging(tmp_path):
     r = (
         Recorder()
         .on("core is-installed", rc=1)
-        .on("information_schema", out="0\t0\t0\t0\n")
+        .on("TRIGGER_SCHEMA", out="0\t0\t0\t0\n")
         .on("user list", out="1\n4\n")
         .on("deactivate_plugins(", out="mainwp-child/mainwp-child.php\n")
     )
@@ -59,7 +59,7 @@ def test_import_sequence_on_staging(tmp_path):
         next(i for i, line in enumerate(lines) if needle in line)
         for needle in (
             "db import -",
-            "information_schema",
+            "TRIGGER_SCHEMA",
             "search-replace",
             "wp eval",
             "woocommerce_file_download_method",
@@ -75,7 +75,13 @@ def test_import_sequence_on_staging(tmp_path):
 
 
 def test_import_replace_backs_up_and_emails_at_production(tmp_path):
-    r = Recorder().on("core is-installed", rc=0).on("information_schema", out="0\t0\t0\t0\n").on("user list", out="1\n")
+    r = (
+        Recorder()
+        .on("core is-installed", rc=0)
+        .on("BASE TABLE", out="wp_options\nwp_posts\n\n")
+        .on("TRIGGER_SCHEMA", out="0\t0\t0\t0\n")
+        .on("user list", out="1\n")
+    )
     c = Container("fine", "n1", runner=r)
     rc = importer.run_import(
         c, import_args(tmp_path, replace=True, home="https://fine.example"), SITE, log=lambda m: None
@@ -85,11 +91,30 @@ def test_import_replace_backs_up_and_emails_at_production(tmp_path):
     assert "--skip-email" not in r.ran("reset-password")[0]
 
 
+def test_import_replaces_a_half_emptied_database(tmp_path):
+    """WordPress no longer loads, and the tables left refer to each other."""
+    r = (
+        Recorder()
+        .on("core is-installed", rc=1)
+        .on("BASE TABLE", out="wp_pbb_browsers\nwp_pbb_log_browsers\n\n")
+        .on("TRIGGER_SCHEMA", out="0\t0\t0\t0\n")
+    )
+    c = Container("fine", "n1", runner=r)
+    assert importer.run_import(c, import_args(tmp_path), SITE, log=lambda m: None) == 1
+    assert not r.ran("DROP TABLE")
+    assert importer.run_import(c, import_args(tmp_path, replace=True), SITE, log=lambda m: None) == 0
+    lines = [line for line, _ in r.calls]
+    at = [next(i for i, line in enumerate(lines) if n in line) for n in ("cluster-backup", "DROP TABLE", "db import -")]
+    assert at == sorted(at)
+    drop = r.ran("DROP TABLE")[0]
+    assert "foreign_key_checks = 0; DROP TABLE IF EXISTS `wp_pbb_browsers`, `wp_pbb_log_browsers`;" in drop
+
+
 def test_import_sends_no_password_email_where_jwt_auth_signs_in(tmp_path):
     r = (
         Recorder()
         .on("core is-installed", rc=0)
-        .on("information_schema", out="0\t0\t0\t0\n")
+        .on("TRIGGER_SCHEMA", out="0\t0\t0\t0\n")
         .on("user list", out="1\n")
         .on("wp_platform_federated_login", out="yes")
     )
@@ -104,7 +129,7 @@ def test_import_sends_no_password_email_where_jwt_auth_signs_in(tmp_path):
 
 
 def test_import_activates_what_the_conversion_added(tmp_path):
-    r = Recorder().on("core is-installed", rc=1).on("information_schema", out="0\t0\t0\t0\n")
+    r = Recorder().on("core is-installed", rc=1).on("TRIGGER_SCHEMA", out="0\t0\t0\t0\n")
     site = {"home": "https://fine.example", "dropPlugins": ["wp-cloud-files"]}
     assert importer.run_import(Container("fine", "n1", runner=r), import_args(tmp_path), site, log=lambda m: None) == 0
     ran = r.ran("activate_plugin(")
@@ -130,7 +155,7 @@ def test_keep_active_looks_again_after_every_change():
 
 
 def test_import_refuses_executables(tmp_path):
-    r = Recorder().on("core is-installed", rc=1).on("information_schema", out="1\t0\t0\t0\n")
+    r = Recorder().on("core is-installed", rc=1).on("TRIGGER_SCHEMA", out="1\t0\t0\t0\n")
     rc = importer.run_import(Container("fine", "n1", runner=r), import_args(tmp_path), SITE, log=lambda m: None)
     assert rc == 1
     assert not r.ran("search-replace")
@@ -233,16 +258,25 @@ def test_http_checks():
     # A homepage that leads to one of the site's own pages is that page; another host's is not.
     home = answers["/"]
     answers["/files/"] = home
-    for to, failed in (("https://fine.example/files/", 0), ("https://other.example/files/", 1), ("https://fine.example/", 1)):
+    for to, failed in (
+        ("https://fine.example/files/", 0),
+        ("https://other.example/files/", 1),
+        ("https://fine.example/", 1),
+    ):
         rep = verify.Report()
         page = {**answers, "/": (301, to, "")}
         base = "https://fine.example"
-        verify.http_checks(rep, lambda u, host, page=page: page[u.removeprefix("https://fine.example")], base, "fine.example")
+        verify.http_checks(
+            rep, lambda u, host, page=page: page[u.removeprefix("https://fine.example")], base, "fine.example"
+        )
         assert len(rep.failed) == failed, (to, rep.failed)
 
     # Media elsewhere than media.<domain>: the site says where.
     for path in ("/", "/wp-content/uploads/2024/01/wordpress-nix-probe.jpg"):
-        answers[path] = tuple(str(v).replace("media.fine.example", "fine-media.host.example") if v != answers[path][0] else v for v in answers[path])
+        answers[path] = tuple(
+            str(v).replace("media.fine.example", "fine-media.host.example") if v != answers[path][0] else v
+            for v in answers[path]
+        )
     for url, failed in (("https://fine-media.host.example", 0), ("", 1)):
         rep = verify.Report()
         verify.http_checks(
