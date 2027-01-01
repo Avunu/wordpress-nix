@@ -357,8 +357,8 @@ pkgs.testers.runNixOSTest {
         # Mail without a Reply-To gets the site's; a visitor's stays.
         reply = ('add_action("phpmailer_init", function ($m) { echo implode(",", array_keys($m->getReplyToAddresses())); $m->clearAllRecipients(); }, PHP_INT_MAX);'
                  ' wp_mail("a@example.org", "s", "b", %s);')
-        assert php(reply % '""') == "owner@example.org"
-        assert php(reply % '"Reply-To: visitor@example.org"') == "visitor@example.org"
+        assert php(reply % '["From: a@example.org"]') == "owner@example.org"
+        assert php(reply % '["From: a@example.org", "Reply-To: visitor@example.org"]') == "visitor@example.org"
         # Production sends mail.
         assert php('echo has_filter("pre_wp_mail") ? "off" : "on";') == "on"
 
