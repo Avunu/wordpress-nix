@@ -87,7 +87,7 @@ jobs:
       contents: read
       issues: write # the "Vulnerable packages" issue
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@49fc037076315f604f0249b6504de43e471a51e2 # v1.27.1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -156,7 +156,7 @@ jobs:
       contents: read
       issues: write # the "Vendor hash drift" issue
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@49fc037076315f604f0249b6504de43e471a51e2 # v1.27.1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -279,7 +279,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@49fc037076315f604f0249b6504de43e471a51e2 # v1.27.1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -330,7 +330,7 @@ jobs:
       # NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@49fc037076315f604f0249b6504de43e471a51e2 # v1.27.1
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}

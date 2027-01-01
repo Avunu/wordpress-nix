@@ -44,13 +44,13 @@ jobs:
     outputs:
       vm-tests: ${{ steps.split.outputs.vm-tests }}
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@49fc037076315f604f0249b6504de43e471a51e2 # v1.27.1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: Avunu/nix-devops/.github/actions/setup-nix@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
+      - uses: Avunu/nix-devops/.github/actions/setup-nix@49fc037076315f604f0249b6504de43e471a51e2 # v1.27.1
         with:
           magic-nix-cache: "true"
 
@@ -122,7 +122,7 @@ jobs:
 
       # `kvm` stays at its default (on): the installer adds the udev rule so the
       # daemon advertises the `kvm` system feature the VM tests need.
-      - uses: Avunu/nix-devops/.github/actions/setup-nix@7d98f12bf53cd512b67f7598e0276d390bcd5258 # v1.26.0
+      - uses: Avunu/nix-devops/.github/actions/setup-nix@49fc037076315f604f0249b6504de43e471a51e2 # v1.27.1
         with:
           magic-nix-cache: "true"
 
