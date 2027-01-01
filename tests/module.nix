@@ -355,7 +355,7 @@ pkgs.testers.runNixOSTest {
         stored = php(raw)
         assert "wpcodebox2/wpcodebox2.php" in stored and "two-factor/two-factor.php" in stored, stored
         # Mail without a Reply-To gets the site's; a visitor's stays.
-        reply = ('add_action("phpmailer_init", function ($m) { echo implode(",", array_keys($m->getReplyToAddresses())); $m->clearAllRecipients(); }, PHP_INT_MAX);'
+        reply = ('add_action("phpmailer_init", function ($m) { echo implode(",", array_column($m->getReplyToAddresses(), 0)); $m->clearAllRecipients(); }, PHP_INT_MAX);'
                  ' wp_mail("a@example.org", "s", "b", %s);')
         assert php(reply % '["From: a@example.org"]') == "owner@example.org"
         assert php(reply % '["From: a@example.org", "Reply-To: visitor@example.org"]') == "visitor@example.org"
