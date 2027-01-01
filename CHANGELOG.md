@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.6.0](https://github.com/Avunu/wordpress-nix/compare/v3.5.1...v3.6.0) (2027-01-01)
+
+
+### Features
+
+* **mu-plugins:** mail plugins' credentials from the environment ([#168](https://github.com/Avunu/wordpress-nix/issues/168)) ([3d77a7c](https://github.com/Avunu/wordpress-nix/commit/3d77a7c1bc6ababd3e0b5e264e23bcf989d0ecbe))
+* **site:** send the dump compressed to the node ([#165](https://github.com/Avunu/wordpress-nix/issues/165)) ([5bcffef](https://github.com/Avunu/wordpress-nix/commit/5bcffef7766913b78a121450d2f46a89af5c0377))
+
+
+### Bug Fixes
+
+* **verify:** follow a homepage that redirects to itself with a query ([#167](https://github.com/Avunu/wordpress-nix/issues/167)) ([5194d04](https://github.com/Avunu/wordpress-nix/commit/5194d04c978c065fe0f53369d1defc8077e4b4ae))
+
 ## [3.5.1](https://github.com/Avunu/wordpress-nix/compare/v3.5.0...v3.5.1) (2026-12-31)
 
 
