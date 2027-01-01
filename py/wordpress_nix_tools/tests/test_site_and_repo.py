@@ -259,8 +259,10 @@ def test_http_checks():
 
     # A homepage that leads to one of the site's own pages is that page; another host's is not.
     home = answers["/"]
-    answers["/files/"] = home
+    answers["/files/"] = answers["/?v=0b3b97fa6688"] = home
     for to, failed in (
+        ("https://fine.example/?v=0b3b97fa6688", 0),
+        ("https://other.example/?v=0b3b97fa6688", 1),
         ("https://fine.example/files/", 0),
         ("https://other.example/files/", 1),
         ("https://fine.example/", 1),

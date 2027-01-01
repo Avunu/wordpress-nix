@@ -182,10 +182,13 @@ def http_checks(report: Report, http: Http, base: str, domain: str, *, media_url
 
     code, loc, body = status("/")
     to = urlparse(loc)
-    if code in (301, 302, 307, 308) and to.hostname in (domain, urlparse(base).hostname) and to.path not in ("", "/"):
-        # A site may send its homepage to one of its own pages.
-        report.notes.append(f"GET / → {code} {to.path}")
-        code, _, body = status(to.path)
+    here = to.hostname in (domain, urlparse(base).hostname)
+    if code in (301, 302, 307, 308) and here and (to.path not in ("", "/") or to.query):
+        # A site may send its homepage to one of its own pages, or to itself with a query:
+        # WooCommerce's "geolocate (with page caching support)" adds ?v=<hash> to every address.
+        target = (to.path or "/") + (f"?{to.query}" if to.query else "")
+        report.notes.append(f"GET / → {code} {target}")
+        code, _, body = status(target)
     report.check(code == 200, f"GET / → {code}")
     report.check(f"//{media}/" in body or "wp-content/uploads" not in body, f"homepage media on {media}")
     for path, want in (
