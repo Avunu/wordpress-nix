@@ -1,6 +1,8 @@
 """site import, verify's pieces, repo adopt and legacy survey, with recorded runners."""
 
 import json
+import os
+import shutil
 from types import SimpleNamespace
 
 import pytest
@@ -392,3 +394,35 @@ def test_pull_waits_for_the_control_master():
     with pytest.raises(pull.RemoteError, match="no control socket"):
         pull.wait_for_master(Master(), "/tmp/cm", "legacy", check=lambda cp, h: False, timeout=1, sleep=lambda s: None)
     assert "ControlMaster=no" in pull.ssh_args("/tmp/cm")
+
+
+@pytest.fixture
+def node_here(tmp_path, monkeypatch):
+    """ssh and nixos-container that run their command on this machine."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    for name, body in {
+        "ssh": 'printf "%s\\n" "$4" > "$SEEN"; exec bash -c "$4"',
+        "nixos-container": 'shift 3; exec "$@"',
+        "runuser": 'shift 3; exec "$@"',
+    }.items():
+        (bin_ / name).write_text(f"#!{shutil.which('bash')}\n{body}\n")
+        (bin_ / name).chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_}:{os.environ['PATH']}")
+    monkeypatch.setenv("SEEN", str(tmp_path / "seen"))
+    return Container("wordpress-x", "node1")
+
+
+@pytest.mark.parametrize("compress", [True, False])
+def test_stream_delivers_the_file(node_here, tmp_path, compress):
+    src, out = tmp_path / "dump.sql", tmp_path / "out.sql"
+    src.write_bytes(b"INSERT INTO `wp_posts` VALUES (1,'it''s \x00 \xff');\n" * 100_000)
+    assert node_here.stream(["tee", str(out)], str(src), compress=compress) == 0
+    assert out.read_bytes() == src.read_bytes()
+    assert ("gzip -dc" in (tmp_path / "seen").read_text()) is compress
+
+
+def test_stream_returns_the_commands_failure(node_here, tmp_path):
+    src = tmp_path / "dump.sql"
+    src.write_bytes(os.urandom(5_000_000))  # more than a pipe holds: the writer sees it close
+    assert node_here.stream(["false"], str(src), compress=True) != 0
