@@ -6,9 +6,12 @@ job so). Inside: ``nixos-container run <slug> -- runuser -u wordpress -- <cmd>``
 over ``ssh root@<node>``. Streams go through stdin; nothing is staged on the node.
 """
 
+import contextlib
+import gzip
 import json
 import os
 import shlex
+import shutil
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -62,14 +65,28 @@ class Container:
         rc, out, err = self.run(["wp", *argv])
         return rc, out.decode(errors="replace"), err
 
-    def stream(self, argv: Sequence[str], path: str) -> int:
-        """ARGV in the container with the local file PATH on its stdin, streamed."""
+    def stream(self, argv: Sequence[str], path: str, *, compress: bool = False) -> int:
+        """ARGV in the container with the local file PATH on its stdin, streamed.
+
+        ``compress``: gzip on the wire, for a file that is not compressed yet. A dump is about a
+        twelfth of its size then. A stream cut short fails on the node: gzip checks its end.
+        """
         if self.runner is not subprocess_runner:
             with open(path, "rb") as f:
                 return self.run(argv, stdin=f.read())[0]
         inner = ["runuser", "-u", "wordpress", "--", *argv]
-        cmd = self.remote.argv(
-            f"nixos-container run {shlex.quote(self.slug)} -- " + " ".join(shlex.quote(a) for a in inner)
-        )
-        with open(path, "rb") as f:
-            return subprocess.run(cmd, stdin=f, check=False).returncode
+        command = f"nixos-container run {shlex.quote(self.slug)} -- " + " ".join(shlex.quote(a) for a in inner)
+        if not compress:
+            with open(path, "rb") as f:
+                return subprocess.run(self.remote.argv(command), stdin=f, check=False).returncode
+        command = f"bash -o pipefail -c {shlex.quote(f'gzip -dc | {command}')}"
+        with (
+            open(path, "rb") as f,
+            subprocess.Popen(self.remote.argv(command), stdin=subprocess.PIPE) as p,
+            # The command may stop reading first; its own status says why.
+            contextlib.suppress(BrokenPipeError),
+            p.stdin,
+            gzip.GzipFile(fileobj=p.stdin, mode="wb", compresslevel=6) as z,
+        ):
+            shutil.copyfileobj(f, z, 1 << 20)
+        return p.returncode

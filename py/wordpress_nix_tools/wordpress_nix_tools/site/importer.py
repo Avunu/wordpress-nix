@@ -130,7 +130,7 @@ def run_import(c: Container, args, site: dict, log=print) -> int:
             log(f"site import: emptying the database failed: {err.strip()}")
             return 3
 
-    if c.stream(["wp", "db", "import", "-"], args.dump) != 0:
+    if c.stream(["wp", "db", "import", "-"], args.dump, compress=True) != 0:
         log("site import: wp db import failed")
         return 3
     log("database imported")
