@@ -23,7 +23,8 @@ cron timer.
   read-only, configured through Bedrock's environment. See
   [the NixOS module](reference/nixos-module.md).
 - **The dev shell.** The same flake module's devenv shell: the platform's PHP
-  and FrankenPHP over the checkout, MariaDB, Mailpit, `wp restore`.
+  and FrankenPHP over the checkout, MariaDB, Mailpit, `wp restore`, and
+  [`wp sanitize`](development/sanitize.md), which takes the people out of a copy.
 - **A new site.** `nix flake init -t github:Avunu/wordpress-nix` lays down
   `templates/bedrock-site`; then `composer update && nix run .#relock`. Or
   `nix run github:Avunu/wordpress-nix` ([the scaffolder](reference/scaffolder.md)).

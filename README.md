@@ -10,7 +10,7 @@ Read-only WordPress sites built with Nix: each site is a stock [Roots Bedrock](h
 -   **The site build**, `flakeModules.default` (`wordpress-nix.site`): core, wordpress.org plugins and themes from Composer, premium and custom code committed under `web/app/`, PHP 8.3 to 8.5 built ZTS with JIT, and `nix run .#relock` after a lock change.
 -   **A NixOS module**, `services.wordpress-nix`: one read-only site per instance, one writable uploads directory that never runs PHP, migrations behind a verified snapshot, and journald logging with nix-devops's fields.
 -   **Platform hardening** in mu-plugins injected into every build: two-factor for administrators, no update checks or executable uploads, no mail outside production, and user-enumeration protection.
--   **A devenv development shell** over the checkout, with MariaDB, Mailpit and `wp restore`.
+-   **A devenv development shell** over the checkout, with MariaDB, Mailpit, `wp restore` and [`wp sanitize`](docs/development/sanitize.md).
 -   **Site CI and updates**: the `wordpress-nix` command keeps each site's managed files to one standard, and reusable workflows gate, relock and audit it.
 
 ## Quick start

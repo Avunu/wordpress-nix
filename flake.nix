@@ -249,6 +249,12 @@
             };
             # wordpress-nix-tools' pytest suite (its check phase).
             tools = self.packages.${system}.wordpress-nix-tools;
+            # `db sanitize` takes everybody out of a database, or changes nothing.
+            sanitize = import ./tests/sanitize.nix {
+              inherit pkgs;
+              checks = mk;
+              tools = self.packages.${system}.wordpress-nix-tools;
+            };
             # The template's managed files are what `wordpress-nix sync` renders.
             site-template-sync = import ./tests/site-template-sync.nix {
               inherit pkgs;

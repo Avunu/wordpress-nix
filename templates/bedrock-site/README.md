@@ -38,6 +38,7 @@ composer install                      # core, plugins and vendor/ into the tree
 devenv up                             # FrankenPHP + MariaDB + Mailpit
 wp restore                            # the newest dev-restore dump of the site
 wp-admin-user                         # a local administrator
+wp sanitize                           # take the people out, before a copy goes to anyone
 ```
 
 Secrets a plugin needs locally (`S3_KEY`, ...) go in `.env`, which the shell
