@@ -76,6 +76,9 @@ let
     ]}
     S3_KEY='test-key'
     S3_SECRET='${s3Secret}'
+    FLUENTMAIL_SMTP_PASSWORD='mail $HOME #"\x'
+    FLUENTMAIL_LOG_OFF='true'
+    CLOUDFLARE_EMAIL_FROM='shop@example.org'
   '';
 
   common = {
@@ -313,6 +316,12 @@ pkgs.testers.runNixOSTest {
         assert php("echo WC_LOG_HANDLER;") == "WC_Log_Handler_DB"
         assert php("var_export(S3_DIRECT_UPLOADS);") == "true"
         assert php('echo apply_filters("admin_memory_limit", WP_MAX_MEMORY_LIMIT);') == "384M"
+        # The mail plugins' credentials, literally, in wp-cli and in a request.
+        mail = ['mail $HOME #"\\x', True, "shop@example.org"]
+        got = php("echo json_encode([FLUENTMAIL_SMTP_PASSWORD, FLUENTMAIL_LOG_OFF, CLOUDFLARE_EMAIL_FROM]);")
+        assert json.loads(got) == mail, got
+        got = body("/wp-json/probe/v1/env")
+        assert json.loads(got)["mail"] == mail, got
         # wp-cli starts with its own limit.
         cli = wp("--skip-wordpress --exec='echo ini_get(\"memory_limit\").PHP_EOL;' cli version")
         assert cli.splitlines()[0] == "512M", cli

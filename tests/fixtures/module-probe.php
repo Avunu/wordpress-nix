@@ -24,6 +24,7 @@ add_action(
 						's3_bucket'   => getenv( 'S3_BUCKET' ) ?: null,
 						's3_key_set'  => false !== getenv( 'S3_KEY' ) && '' !== getenv( 'S3_KEY' ),
 						's3_key_md5'  => md5( (string) getenv( 'S3_KEY' ) ),
+						'mail'        => array_map( static fn( $name ) => defined( $name ) ? constant( $name ) : null, array( 'FLUENTMAIL_SMTP_PASSWORD', 'FLUENTMAIL_LOG_OFF', 'CLOUDFLARE_EMAIL_FROM' ) ),
 						'tmp'         => get_temp_dir(),
 						'docroot_rw'  => false !== @file_put_contents( ABSPATH . 'probe.txt', 'x' ), // phpcs:ignore WordPress.PHP.NoSilencedErrors
 						'uploads_rw'  => false !== @file_put_contents( wp_upload_dir()['basedir'] . '/probe.txt', 'x' ), // phpcs:ignore WordPress.PHP.NoSilencedErrors
