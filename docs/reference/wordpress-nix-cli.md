@@ -3,7 +3,7 @@ title: The wordpress-nix CLI
 description: "The conversion commands (legacy, db, media, edge, repo adopt, site, verify, cutover, audit) and the standards-core commands of wordpress-nix, with their flags, records and exit codes."
 order: 5
 tags: [reference, cli, conversion, cloudflare, ci]
-updated: 2026-11-21
+updated: 2027-01-01
 ---
 
 `wordpress-nix` is one umbrella (`nix run github:Avunu/wordpress-nix#wordpress-nix -- …`). It carries standards-core's commands with wordpress-nix's product (`ci`, `repo apply|doctor|audit|rollout|targets`, `sync`, `policy`, `profile`, `config`) and the conversion commands below. Nothing writes to a legacy host; nothing keeps a state file (every step probes Cloudflare, GitHub or the cluster). The only local records are `.wordpress-nix-backup/{survey.json, provenance.json, inventory.json, cutover-<slug>.json}`.
@@ -26,6 +26,7 @@ Environment: `WORDPRESS_NIX_CLOUDFLARE_TOKEN` (the multi-account provisioning to
 |---|---|
 | `db audit <dump> [--survey F] [--strip --out F] [--accept ID]… [--json]` | `audit-mysql-dump`: fails on, and `--strip` removes, triggers, routines, events, views, `CREATE USER`/`GRANT`, application passwords, session tokens and `mainwp_child_*` options (tuple by tuple, the rest byte for byte). Reports, until `--accept`ed: obfuscated autoloaded options, snippet-table rows, widget and header/footer scripts, SQL-written administrators, administrators the survey does not list, a `siteurl`/`home` mismatch, survey count mismatches. Exit 0 clean or all accepted, 1 open findings, 2 a bad argument. |
 | `db rewrite-urls --from-home URL [--to-home URL] [--media-url URL] [--exclude-prefix-from inventory.json] [--dry-run] [--report-changes] [--print]` | The §4.9 sequence through `wp` on PATH: attachments to `media.<domain>` (plain and JSON-escaped, minus the local prefixes), the remaining `/wp-content/` to `/app/`, the host to `--to-home` when it differs, then `wp core update-db` and `wp rewrite flush`. Other hosts are never touched. |
+| `db sanitize [--plan] [--copy-of HOST] [--rules F]… [--strict] [--prefix P]` | [Takes the people and secrets out](../development/sanitize.md) of a copy of the database, in place, in one transaction, from the connection in `DB_*`. `./sanitize.toml` holds the site's own rules. Refuses `WP_ENV=production` and a `home` that is not local, unless `--copy-of` names it. Exit 0 sanitized, 1 refused or something was left (nothing is changed), 3 no connection. |
 
 ## media
 

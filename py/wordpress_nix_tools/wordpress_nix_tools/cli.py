@@ -3,6 +3,7 @@ wordpress-nix's product, and the conversion commands (plan §8.1).
 
     wordpress-nix legacy survey|pull       read-only on the legacy host
     wordpress-nix db audit|rewrite-urls    the dump, and the database behind `wp`
+    wordpress-nix db sanitize              the people out of a copy of the database
     wordpress-nix media provision|offload  the site's R2 bucket
     wordpress-nix edge provision           tunnel, staging CNAME, WAF, cache, Access
     wordpress-nix repo adopt               D6: a fresh repository or a pull request
@@ -60,7 +61,7 @@ def register_legacy(subparsers, product) -> None:
 
 
 def register_db(subparsers, product) -> None:
-    sub = _group(subparsers, "db", "audit a dump; rewrite URLs in a database")
+    sub = _group(subparsers, "db", "audit a dump; rewrite URLs in a database, or sanitize it")
     p = sub.add_parser("audit", help="refuse or strip what would execute, and report the rest")
     p.add_argument("dump")
     p.add_argument("--survey", help="survey.json: cross-check counts and administrators")
@@ -79,6 +80,13 @@ def register_db(subparsers, product) -> None:
     p.add_argument("--report-changes", action="store_true", help="per-table counts")
     p.add_argument("--print", action="store_true", help="print the steps and run nothing")
     p.set_defaults(func=_run("db.rewrite_urls"))
+    p = sub.add_parser("sanitize", help="take the people and secrets out of a copy of the database, in place")
+    p.add_argument("--plan", action="store_true", help="say what each column and key gets, and change nothing")
+    p.add_argument("--rules", action="append", metavar="FILE", help="more rules, after ./sanitize.toml (repeatable)")
+    p.add_argument("--copy-of", metavar="HOST", help="this is a copy of HOST's database that still has its address")
+    p.add_argument("--strict", action="store_true", help="refuse for a single word of a name too")
+    p.add_argument("--prefix", help="the table prefix (default: found)")
+    p.set_defaults(func=_run("db.sanitize"))
 
 
 def register_media(subparsers, product) -> None:

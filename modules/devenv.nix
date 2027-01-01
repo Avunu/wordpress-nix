@@ -7,6 +7,7 @@
 #   composer install          vendor/, web/wp and the Composer plugins, in the tree
 #   devenv up                 frankenphp + mariadb + mailpit  ->  $WP_HOME
 #   wp restore [--at T]       the newest (or chosen) dev-restore dump of the site
+#   wp sanitize               take the people out of it (docs/development/sanitize.md)
 #   relock                    nix run .#relock after a composer.lock change
 #
 # Bedrock reads its configuration from the environment first and .env second
@@ -15,6 +16,7 @@
 # salts and whatever secrets a developer adds (S3_KEY, ...). The platform
 # mu-plugins are copied into web/app/mu-plugins (gitignored) as the package
 # injects them.
+localFlake:
 {
   lib,
   flake-parts-lib,
@@ -94,7 +96,12 @@ in
   );
 
   config.perSystem =
-    { config, pkgs, ... }:
+    {
+      config,
+      pkgs,
+      system,
+      ...
+    }:
     let
       cfg = config.wordpress-nix;
       base = inputs.nix-devops.lib;
@@ -187,11 +194,15 @@ in
 
       scripts = {
         wp = {
-          description = "wp-cli against the dev site (`wp restore` restores a backup)";
+          description = "wp-cli against the dev site (`wp restore` restores a backup, `wp sanitize` takes the people out)";
           exec = ''
             if [ "''${1:-}" = restore ]; then
               shift
               exec wp-restore "$@"
+            fi
+            if [ "''${1:-}" = sanitize ]; then
+              shift
+              exec wp-sanitize "$@"
             fi
             exec ${wpCli}/bin/wp --path="$DEVENV_ROOT/web/wp" "$@"
           '';
@@ -233,6 +244,15 @@ in
                 wp cache flush
                 echo "wp restore: done; wp-admin-user creates a local administrator"
               '';
+        };
+        wp-sanitize = {
+          description = "Take the people and secrets out of the dev database, in place (--plan shows what goes)";
+          exec = ''
+            set -euo pipefail
+            # The site's own rules are its sanitize.toml.
+            cd "$DEVENV_ROOT"
+            exec ${localFlake.packages.${system}.wordpress-nix}/bin/wordpress-nix db sanitize "$@"
+          '';
         };
         wp-admin-user = {
           description = "Create (or reset the password of) a local administrator";
@@ -380,6 +400,7 @@ in
             echo "  composer install   core, plugins and vendor/ into the tree"
             echo "  devenv up          frankenphp + mariadb${lib.optionalString cfg.mailpit.enable " + mailpit"}  ->  ${home}"
             echo "  wp restore         the newest dev-restore dump (--at, --no-neutralize)"
+            echo "  wp sanitize        take the people out of it, to hand it on (--plan)"
             echo "  wp-admin-user      a local administrator"
             echo "  relock             nix/vendor-hash after a composer.lock change"
             ${lib.optionalString cfg.mailpit.enable ''

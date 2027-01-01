@@ -73,7 +73,8 @@ each directory whitelisted between `# BEGIN wordpress-nix` and `# END wordpress-
 in `.gitignore` (`!web/app/plugins/<slug>`).
 
 The dev shell (`direnv allow`, or `nix develop --no-pure-eval`) runs the site
-over the checkout: `composer install`, `devenv up`, `wp restore`.
+over the checkout: `composer install`, `devenv up`, `wp restore`. To hand
+that copy to somebody else, [sanitize it](development/sanitize.md) first.
 
 ## 4. The repository
 

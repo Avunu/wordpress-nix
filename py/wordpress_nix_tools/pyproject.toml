@@ -3,7 +3,7 @@
 # `python -m wordpress_nix_tools.wordpress_init`), the conversion commands, and the
 # no-Nix CI jobs, which install it with
 #   uv tool install "wordpress-nix-tools @ git+https://github.com/Avunu/wordpress-nix@<rev>#subdirectory=py/wordpress_nix_tools"
-# Stdlib plus standards-core: the conversion talks to SSH, rclone, git, composer and
+# Stdlib plus standards-core (and PyMySQL for `db sanitize`): the conversion talks to SSH, rclone, git, composer and
 # nix as subprocesses, and to the Cloudflare and wordpress.org APIs with urllib. The
 # site standards (managed files, profiles) live under wordpress_nix_tools/standards/.
 [build-system]
@@ -23,6 +23,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# `db sanitize`, which talks to the site's MariaDB. The CI jobs do without.
+sanitize = ["PyMySQL>=1.1"]
 test = ["pytest>=8"]
 
 [project.scripts]

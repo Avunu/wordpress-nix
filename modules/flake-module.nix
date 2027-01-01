@@ -12,7 +12,7 @@ localFlake:
 {
   imports = [
     inputs.devenv.flakeModule
-    ./devenv.nix
+    (lib.modules.importApply ./devenv.nix localFlake)
     (lib.modules.importApply ./site.nix localFlake)
   ];
   # NOTE: ./nixos.nix is a standalone NixOS module surfaced as

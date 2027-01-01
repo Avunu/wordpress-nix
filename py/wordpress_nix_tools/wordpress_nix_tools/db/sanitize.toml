@@ -1,0 +1,207 @@
+# What `wordpress-nix db sanitize` does with WordPress, WooCommerce and the usual plugins
+# (sanitize.py beside this file; docs/development/sanitize.md).
+#
+# Text is blanked unless a rule here, or in the site's own sanitize.toml, says otherwise.
+# What is missing here loses its text; it is never copied out by omission.
+#
+# A pattern is "table.column", with * and ?, the table without its prefix. In a table of
+# keys and values (options, and everything called *meta) it is "table.key", and
+# "table.key.leaf" is one entry inside a serialized or JSON value. The pattern that says
+# most wins: one without wildcards, then the longest.
+
+# Every row goes: messages, logs, sessions, queues, credentials and copies.
+empty = [
+  "actionscheduler_*", "registration_log", "signups",
+  # WooCommerce
+  "wc_admin_note*", "wc_download_log", "wc_rate_limits", "wc_reserved_stock",
+  "wc_stock_notification*", "wc_ucp_*", "wc_webhooks", "woocommerce_api_keys",
+  "woocommerce_log", "woocommerce_payment_token*", "woocommerce_sessions",
+  # Forms
+  "ff_scheduled_actions", "fluentform_form_analytics", "fluentform_logs",
+  "gf_draft_submissions", "gf_entry_notes", "gf_form_view",
+  # Security, mail, search and backup plugins
+  "wf*", "aiowps_*", "itsec_*", "simple_history*", "stream*", "wsal_*",
+  "wpmailsmtp_*", "fsmpt_email_logs", "email_log", "redirection_404",
+  "redirection_logs", "statistics_*", "duplicator_*",
+]
+
+# Post types that are the site itself. Their published posts keep their text; a draft, a
+# private or a password-protected one, and every other type, loses it.
+content = [
+  "post", "page", "attachment", "nav_menu_item", "custom_css", "product",
+  "product_variation", "wp_block", "wp_font_face", "wp_font_family",
+  "wp_global_styles", "wp_navigation", "wp_template", "wp_template_part",
+  "acf-field", "acf-field-group", "acf-post-type", "acf-taxonomy",
+  "acf-ui-options-page", "elementor_library", "elementor_snippet",
+  "bricks_template", "ct_template", "cwicly_*", "et_*", "fl-builder-template",
+  "wpcode", "wpforms", "wpcf7_contact_form", "kadence_*", "generateblocks_*",
+]
+
+# Made-up or public phrases that may be left.
+allow = ["Hello World", "Sample Page", "A WordPress Commenter"]
+
+# Stays as it is, apart from the real values that are found in it.
+keep = [
+  # Core: how the site is set up.
+  "options.siteurl", "options.home", "options.blogname", "options.blogdescription",
+  "options.template", "options.stylesheet", "options.current_theme",
+  "options.active_plugins", "options.active_sitewide_plugins",
+  "options.uninstall_plugins", "options.user_roles", "options.permalink_structure",
+  "options.category_base", "options.tag_base", "options.*_format",
+  "options.blog_charset", "options.html_type", "options.timezone_string",
+  "options.WPLANG", "options.default_*", "options.image_default_*",
+  "options.show_on_front", "options.comment_order", "options.schema-*", "options.sidebars_widgets", "options.avatar_*",
+  "options.*_children", "options.nav_menu_options", "options.wp_page_for_*",
+  "options.*_version", "options.*permalinks", "options.cwicly_*",
+  "sitemeta.site_name", "sitemeta.siteurl", "sitemeta.active_sitewide_plugins",
+  "sitemeta.allowedthemes",
+  "*.autoload",
+  "blogs.domain", "blogs.path", "site.domain", "site.path",
+  "posts.*", "terms.*", "term_taxonomy.*", "links.link_url", "links.link_name",
+  "links.link_target", "links.link_visible", "links.link_rel",
+  "usermeta.capabilities", "usermeta.admin_color",
+  "usermeta.meta-box-order_*", "usermeta.metaboxhidden_*", "usermeta.closedpostboxes_*",
+  "usermeta.manage*columnshidden", "usermeta.nav_menu_recently_edited",
+  "postmeta._wp_attached_file", "postmeta._wp_attachment_metadata",
+  "postmeta._wp_attachment_image_alt", "postmeta._wp_page_template",
+  "postmeta._menu_item_*", "postmeta._thumbnail_id", "postmeta._wp_font_face_file",
+  # Page builders, SEO and custom fields' own definitions.
+  "postmeta._elementor_*", "postmeta._cwicly*", "postmeta._bricks_*",
+  "postmeta._fl_builder_*", "postmeta._et_*", "postmeta.ct_*", "postmeta._kadence_*",
+  "postmeta._generate*", "postmeta._yoast_wpseo_*", "postmeta.rank_math_*",
+  # WooCommerce: what the shop sells, and how.
+  "options.woocommerce_*_endpoint", "options.woocommerce_*_countries",
+  "options.woocommerce_currency*", "options.woocommerce_default_*",
+  "options.woocommerce_*_unit", "options.woocommerce_*_color",
+  "options.woocommerce_price_*", "options.woocommerce_permalinks",
+  "options.woocommerce_email_footer_text", "options.woocommerce_email_font_family",
+  "options.bedrock_autoloader",
+  "postmeta._sku", "postmeta._tax_*", "postmeta._stock_status", "postmeta._backorders",
+  "postmeta._product_attributes", "postmeta._product_image_gallery",
+  "postmeta._product_url", "postmeta._button_text", "postmeta._default_attributes",
+  "postmeta.attribute_*", "postmeta._children", "postmeta.discount_type",
+  "termmeta.order*", "termmeta.display_type", "termmeta.thumbnail_id",
+  "wc_product_*.*", "wc_tax_rate_classes.*", "wc_category_lookup.*",
+  "woocommerce_attribute_taxonomies.*", "woocommerce_shipping_zone*.*",
+  "woocommerce_tax_*.*", "wc_orders.payment_method_title",
+  "woocommerce_order_itemmeta._tax_class", "woocommerce_order_itemmeta.pa_*",
+  "woocommerce_order_itemmeta.method_id",
+  # Forms: the questions, not the answers.
+  "fluentform_forms.*", "gf_form.*", "gf_form_meta.display_meta",
+  "fluentform_form_meta.template_name", "fluentform_form_meta._primary_email_field",
+  "fluentform_entry_details.field_name", "fluentform_entry_details.sub_field_name",
+]
+
+# Stays, but for what looks like a credential or a contact inside it.
+settings = [
+  "options.widget_*", "options.theme_mods_*", "options.woocommerce_*",
+  "options.elementor_*", "options.bricks_*", "options.wpseo*", "options.rank_math_*",
+  "options.rank-math-*", "options.generate_*", "options.kadence_*", "options.et_*",
+  "options._fluentform_*", "options.fluentform_*", "options.ping_sites",
+  "fluentform_form_meta.*", "postmeta._downloadable_files",
+]
+
+# Stays while it is one short word, such as a status.
+token = [
+  "*.status", "*.*_status", "*.type", "*.*_type", "*.currency", "*.*_currency",
+  "*.locale", "*.language", "*.country", "*.*_country", "*.state", "*.*_state",
+  "*.taxonomy", "*.created_via", "*.payment_method", "*._payment_method",
+  "*.*_mime_type", "*._created_via", "*.comment_approved", "*.comment_type",
+  "*._refund_type", "*.discount_type",
+]
+
+# The row itself goes, in a table of keys and values.
+drop = [
+  "*._transient_*", "*._site_transient_*", "*._wp_session_*", "*.session_tokens",
+  "*._application_passwords", "*.*two_factor*", "*.*totp*", "*.*webauthn*",
+  "*.community-events-location", "*._new_email", "*.wfls*",
+  "options.auth_key", "options.auth_salt", "options.logged_in_*", "options.nonce_*",
+  "options.secure_auth_*", "options.recovery_keys", "options.new_admin_email",
+  "options.recently_*", "options.mainwp_child_*", "options.wc_pending_batch_processes",
+  "postmeta._edit_last", "postmeta._edit_lock", "postmeta._encloseme",
+  "postmeta._pingme", "postmeta._wp_old_slug",
+]
+
+# Gone whatever the type, numbers and dates included.
+clear = [
+  "*.*birth*", "*.*.*birth*", "*.dob", "*.*latitude*", "*.*longitude*",
+  "*.*geolocation*", "*.lat", "*.lng", "*.*health*", "*.gender", "*.*_gender",
+  "options.rewrite_rules", "users.user_pass", "users.user_activation_key",
+  "users.user_url", "posts.post_password",
+  # What a camera or an editor wrote into a picture.
+  "postmeta._wp_attachment_metadata.credit", "postmeta._wp_attachment_metadata.caption",
+  "postmeta._wp_attachment_metadata.copyright",
+  "postmeta._wp_attachment_metadata.keywords",
+]
+
+# Replaced by a made-up value, the same one for the same real value everywhere.
+# first, last, name, email, login, phone, street, city, zip, company, code.
+[fake]
+"users.user_login" = "login"
+"users.user_nicename" = "login"
+"users.display_name" = "name"
+"wc_customer_lookup.username" = "login"
+"wc_customer_lookup.first_name" = "first"
+"comments.comment_author" = "name"
+"options.woocommerce_store_address" = "street"
+"options.woocommerce_email_from_name" = "name"
+"options.woocommerce_email_reply_to_name" = "name"
+"*._order_key" = "code"
+"*.order_key" = "code"
+"*._transaction_id" = "code"
+"*.transaction_id" = "code"
+
+# What a name says of a value that no rule above settles, or that is inside one of the
+# `settings`: a column, a key, or an entry of a serialized or JSON value. In lower case
+# and with underscores (sendTo is send_to). The first that matches.
+[names]
+"*_email_*" = "email"
+"*email" = "email"
+"*email_address" = "email"
+"email*" = "email"
+"*e_mail" = "email"
+"*recipient*" = "email"
+"reply_to" = "email"
+"*first_name" = "first"
+"given*name" = "first"
+"given" = "first"
+"*last_name" = "last"
+"family_name" = "last"
+"surname" = "last"
+"from_name" = "name"
+"full_name" = "name"
+"display_name" = "name"
+"nickname" = "name"
+"customer_name" = "name"
+"contact_name" = "name"
+"billing_name" = "name"
+"shipping_name" = "name"
+"author_name" = "name"
+"comment_author" = "name"
+"member" = "name"
+"member_name" = "name"
+"attendee*name" = "name"
+"*user_login" = "login"
+"username" = "login"
+"user_name" = "login"
+"*phone" = "phone"
+"*phone_number" = "phone"
+"*mobile" = "phone"
+"*_mobile_number" = "phone"
+"tel" = "phone"
+"*_tel" = "phone"
+"*telephone" = "phone"
+"*fax" = "phone"
+"*address_1" = "street"
+"*address1" = "street"
+"*address_line_1" = "street"
+"*street*" = "street"
+"*city" = "city"
+"*postcode" = "zip"
+"*post_code" = "zip"
+"*zip" = "zip"
+"*zip_code" = "zip"
+"*postal_code" = "zip"
+"company" = "company"
+"*_company" = "company"
+"company_name" = "company"

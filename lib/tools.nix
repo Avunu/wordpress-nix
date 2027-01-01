@@ -57,7 +57,10 @@ let
       chmod -R u+w wordpress_nix_tools/data
     '';
     build-system = [ python.pkgs.flit-core ];
-    dependencies = [ standardsCore ];
+    dependencies = [
+      standardsCore
+      python.pkgs.pymysql # the `sanitize` extra
+    ];
     nativeCheckInputs = [
       python.pkgs.pytestCheckHook
       pkgs.git
