@@ -118,6 +118,7 @@ pkgs.testers.runNixOSTest {
             S3_ENDPOINT = "http://minio.invalid:9000";
             S3_PUBLIC_URL = "https://media.example.org";
             S3_DIRECT_UPLOADS = true;
+            WORDPRESS_NIX_MAIL_REPLY_TO = "owner@example.org";
           };
           cron.randomizedDelaySec = "5s";
         };
@@ -353,6 +354,11 @@ pkgs.testers.runNixOSTest {
         wp("plugin activate two-factor")
         stored = php(raw)
         assert "wpcodebox2/wpcodebox2.php" in stored and "two-factor/two-factor.php" in stored, stored
+        # Mail without a Reply-To gets the site's; a visitor's stays.
+        reply = ('add_action("phpmailer_init", function ($m) { echo implode(",", array_keys($m->getReplyToAddresses())); $m->clearAllRecipients(); }, PHP_INT_MAX);'
+                 ' wp_mail("a@example.org", "s", "b", %s);')
+        assert php(reply % '""') == "owner@example.org"
+        assert php(reply % '"Reply-To: visitor@example.org"') == "visitor@example.org"
         # Production sends mail.
         assert php('echo has_filter("pre_wp_mail") ? "off" : "on";') == "on"
 

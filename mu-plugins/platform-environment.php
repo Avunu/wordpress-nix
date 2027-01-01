@@ -23,6 +23,7 @@ Author URI: https://avu.nu/
  *                                           follow the request's host (a preview)
  *   WORDPRESS_NIX_MAIL_CATCHER              true: a non-production environment
  *                                           whose mail is caught (the dev shell's Mailpit)
+ *   WORDPRESS_NIX_MAIL_REPLY_TO             the Reply-To of mail that has none
  *   WC_LOG_HANDLER, S3_DIRECT_UPLOADS,      constants, when set and not yet defined
  *   DISABLE_WP_CRON, JWT_AUTH_*
  *   CLOUDFLARE_EMAIL_*, FLUENTMAIL_*        the same, for the mail plugins
@@ -414,6 +415,25 @@ if ( 'production' !== wp_get_environment_type() && ! wp_platform_env_flag( 'WORD
 		},
 		PHP_INT_MAX,
 		2
+	);
+}
+
+/*
+ * ---- replies ------------------------------------------------------------------------
+ *
+ * A site that sends from an address nobody reads (a shared sending domain) names
+ * the one that does. Mail with a Reply-To of its own, a visitor's on a contact
+ * form, keeps it.
+ */
+if ( null !== wp_platform_env( 'WORDPRESS_NIX_MAIL_REPLY_TO' ) ) {
+	add_action(
+		'phpmailer_init',
+		static function ( $mailer ): void {
+			if ( ! $mailer->getReplyToAddresses() ) {
+				$mailer->addReplyTo( (string) wp_platform_env( 'WORDPRESS_NIX_MAIL_REPLY_TO' ) );
+			}
+		},
+		PHP_INT_MAX
 	);
 }
 
