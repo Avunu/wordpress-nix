@@ -23,8 +23,10 @@ Author URI: https://avu.nu/
  *                                           follow the request's host (a preview)
  *   WORDPRESS_NIX_MAIL_CATCHER              true: a non-production environment
  *                                           whose mail is caught (the dev shell's Mailpit)
+ *   WORDPRESS_NIX_MAIL_REPLY_TO             the Reply-To of mail that has none
  *   WC_LOG_HANDLER, S3_DIRECT_UPLOADS,      constants, when set and not yet defined
  *   DISABLE_WP_CRON, JWT_AUTH_*
+ *   CLOUDFLARE_EMAIL_*, FLUENTMAIL_*        the same, for the mail plugins
  *   WP_MAX_MEMORY_LIMIT                     admin and image requests' memory_limit
  */
 
@@ -85,6 +87,23 @@ foreach ( array( 'WC_LOG_HANDLER', 'JWT_AUTH_ISSUER', 'JWT_AUTH_CLIENT_ID', 'JWT
 		define( $wp_platform_constant, wp_platform_env( $wp_platform_constant ) );
 	}
 }
+// The mail plugins' credentials, which a classic install has in wp-config.php:
+// FluentSMTP and Cloudflare Email read them as constants once plugins load.
+foreach ( array_keys( array_merge( $_ENV, getenv() ) ) as $wp_platform_constant ) {
+	$wp_platform_constant = (string) $wp_platform_constant;
+	if ( ! preg_match( '/^(?:CLOUDFLARE_EMAIL|FLUENTMAIL)_[A-Z0-9_]+$/', $wp_platform_constant ) || defined( $wp_platform_constant ) ) {
+		continue;
+	}
+	$wp_platform_value = wp_platform_env( $wp_platform_constant );
+	if ( null !== $wp_platform_value ) {
+		$wp_platform_flag = array(
+			'true'  => true,
+			'false' => false,
+		)[ strtolower( $wp_platform_value ) ] ?? $wp_platform_value;
+		define( $wp_platform_constant, $wp_platform_flag );
+	}
+}
+unset( $wp_platform_value, $wp_platform_flag );
 // A preview's hostname is made with the preview, so no provider has it registered
 // as a callback: sign in there with a WordPress password.
 if ( ! defined( 'JWT_AUTH_NATIVE_LOGIN' ) && 'production' !== wp_get_environment_type() && wp_platform_env_flag( 'WORDPRESS_NIX_HOME_FROM_REQUEST' ) ) {
@@ -396,6 +415,25 @@ if ( 'production' !== wp_get_environment_type() && ! wp_platform_env_flag( 'WORD
 		},
 		PHP_INT_MAX,
 		2
+	);
+}
+
+/*
+ * ---- replies ------------------------------------------------------------------------
+ *
+ * A site that sends from an address nobody reads (a shared sending domain) names
+ * the one that does. Mail with a Reply-To of its own, a visitor's on a contact
+ * form, keeps it.
+ */
+if ( null !== wp_platform_env( 'WORDPRESS_NIX_MAIL_REPLY_TO' ) ) {
+	add_action(
+		'phpmailer_init',
+		static function ( $mailer ): void {
+			if ( ! $mailer->getReplyToAddresses() ) {
+				$mailer->addReplyTo( (string) wp_platform_env( 'WORDPRESS_NIX_MAIL_REPLY_TO' ) );
+			}
+		},
+		PHP_INT_MAX
 	);
 }
 

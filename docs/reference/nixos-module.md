@@ -169,8 +169,12 @@ address from `CF-Connecting-IP` and the scheme from `X-Forwarded-Proto` (a
 
 - **Constants bridge:** `DISABLE_WP_CRON`, `WC_LOG_HANDLER` and
   `S3_DIRECT_UPLOADS` from the environment when set and not defined;
+  every `FLUENTMAIL_*` and `CLOUDFLARE_EMAIL_*`, the mail plugins' credentials,
+  the same way;
   `WP_MAX_MEMORY_LIMIT` through the `admin_memory_limit` and
   `image_memory_limit` filters (core defines the constant before plugins load).
+- **Replies:** `WORDPRESS_NIX_MAIL_REPLY_TO` is the Reply-To of mail that has
+  none of its own, for a site that sends from a shared domain.
 - **Plugins kept to their environment:** `WORDPRESS_NIX_PRODUCTION_ONLY_PLUGINS`
   are dropped from `active_plugins` outside production,
   `WORDPRESS_NIX_DEVELOPMENT_ONLY_PLUGINS` outside development, as the option
