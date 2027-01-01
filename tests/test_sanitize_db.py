@@ -175,6 +175,28 @@ def test_one_person_everywhere(db):
     assert login.startswith("user-")
 
 
+def test_names_that_are_only_in_separate_columns(db):
+    """One customer in a row of two columns, and one in two rows of metadata."""
+    query(
+        db,
+        "CREATE TABLE wp_wc_order_addresses (id bigint PRIMARY KEY, order_id bigint, first_name text, last_name text)",
+    )
+    query(db, "INSERT INTO wp_wc_order_addresses VALUES (1, 7, 'Mia', 'Stone'), (2, 7, 'Noah', 'Brook')")
+    query(
+        db,
+        "INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES (2, '_billing_first_name', 'Lea'), "
+        "(5, '_billing_first_name', 'Tom'), (5, '_billing_last_name', 'Field'), (2, '_billing_last_name', 'Winter')",
+    )
+    page = "Thanks to Mia Stone and <b>Lea</b> Winter, and to Tom Winter."
+    query(db, f"UPDATE wp_posts SET post_excerpt = '{page}' WHERE ID = 1")
+    run(db)
+    ((made,),) = query(db, "SELECT post_excerpt FROM wp_posts WHERE ID = 1")
+    assert "Mia" not in made and "Stone" not in made and "Lea<" not in made
+    # Tom Winter is nobody: the two names are of two people.
+    assert made.endswith("and to Tom Winter.")
+    assert " ".join(query(db, "SELECT first_name, last_name FROM wp_wc_order_addresses WHERE id = 1")[0]) in made
+
+
 def test_tables_nobody_has_heard_of(db):
     run(db)
     assert query(db, "SELECT count(*) FROM wp_acme_members") == [(0,)]  # named after people

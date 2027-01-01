@@ -223,8 +223,40 @@ def test_cron_events_with_arguments_go():
 
 def test_long_texts_are_quick():
     c = cleaner(("name", "Ada Birch"), ("phone", "717-555-0123"), ("email", "ada@shop.example"))
-    for text in ("a" * 400_000 + "@", "12 " * 130_000, "<" * 200_000, "ada " * 100_000, "1" * 400_000):
+    for text in (
+        "<!-- 1234 " * 40_000,
+        "a" * 400_000 + "@",
+        "12 " * 130_000,
+        "<" * 200_000,
+        "ada " * 100_000,
+        "1" * 400_000,
+    ):
         c.scrub(text)
+
+
+@pytest.mark.parametrize(
+    "value", ["Ada Birch, ada@shop.example", "Ada Birch <ada@shop.example>", "Birch,ada@shop.example"]
+)
+def test_a_name_beside_an_address_goes_too(value):
+    c = cleaner()
+    for kind in ("name", "email", "phone"):
+        assert re.fullmatch(r"user-\w+@example\.invalid", c.value(value, kind, "users", "display_name"))
+    c = cleaner(collect=True)
+    c.value(value, "name", "users", "display_name")
+    assert "birch" in c.known.words and "ada@shop.example" in c.known.emails
+
+
+def test_a_list_of_addresses_stays_a_list():
+    out = cleaner().value("ada@shop.example, theo@shop.example", "email", "options", "x")
+    assert re.fullmatch(r"user-\w+@example\.invalid, user-\w+@example\.invalid", out)
+
+
+def test_first_and_last_names_in_one_array_are_one_name():
+    c = cleaner(collect=True)
+    people = [{"first_name": "Ada", "last_name": "Birch"}, {"lastName": "Marsh", "firstName": "Theo"}]
+    c.value(json.dumps(people), "deny", "options", "x")
+    c.value('a:2:{s:10:"first_name";s:3:"Mia";s:9:"last_name";s:5:"Stone";}', "deny", "options", "y")
+    assert set(c.known.phrases) == {("ada", "birch"), ("theo", "marsh"), ("mia", "stone")}
 
 
 # --- the search

@@ -21,6 +21,7 @@ by value: the report ends up in logs.
 from __future__ import annotations
 
 import collections
+import contextlib
 import functools
 import hashlib
 import html
@@ -214,7 +215,9 @@ _DIALLED = re.compile(
 )
 _TEL = re.compile(r"(?<=tel:)\+?[\d().%-]{7,}")
 _AUTHOR = re.compile(r"(?<=/author/)[\w%.-]+")
-_MARKUP = re.compile(r"<!--.*?-->|<[^<>]*>|\[[^\[\]]*\]", re.S)
+#: A comment ends at the next one's start too, so that many which are never closed do not
+#: each read the rest of the text.
+_MARKUP = re.compile(r"<!--(?:(?!<!--|-->).)*+-->|<[^<>]*>|\[[^\[\]]*\]", re.S)
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")  # noqa: RUF001
 _TAG = re.compile(r"</?[a-zA-Z][^<>]*>")
 #: What can stand between two words of one name: "Ada Birch", ada-birch, Ada&nbsp;Birch.
@@ -222,6 +225,9 @@ _TAG = re.compile(r"</?[a-zA-Z][^<>]*>")
 _GAP = re.compile(r"(?:[\s\-_.+,]|%20|&nbsp;|&#160;|\x01+){1,4}")
 _KEY = re.compile(r"[\w+/=.-]{16,}")
 _TOKEN = re.compile(r"[A-Za-z0-9][\w.:/+-]{0,39}")
+#: What a field for a first or a last name is called, without what says which:
+#: billing_first_name and billing_last_name are both "billing".
+_PART = re.compile(r"first|last|given|family|sur|name|[\W_]+")
 _IMPORTANT = 6  # words of a name or address that are compared
 
 #: What an unknown place may keep: it says nothing of anybody.
@@ -475,6 +481,8 @@ class Cleaner:
         self.words: collections.Counter[str] = collections.Counter()
         #: The made-up phone numbers, by their digits.
         self.numbers: set[str] = set()
+        #: The first and last names of the record that is being read, by _PART.
+        self.parts: dict[str, dict[str, str]] = {}
 
     def value(self, text: str, kind: str, table: str, key: str, name: str = "", depth: int = 0) -> str:
         """TEXT as it may be: the whole of a column, or an entry inside one."""
@@ -512,19 +520,22 @@ class Cleaner:
         elif node.pairs is not None:
             if depth > 60:
                 raise SanitizeError(f"{table}.{key}: nested too deeply")
-            for k, v in node.pairs:
-                at = name
-                if k.kind == "s":
-                    at = k.data.decode("utf-8", "surrogateescape")
-                    k.data = self._name(at, kind).encode("utf-8", "surrogateescape")
-                self._walk(v, self._child(kind, table, key, at) if k.kind == "s" else kind, table, key, at, depth + 1)
+            with self.together():
+                for k, v in node.pairs:
+                    at, inner = name, kind
+                    if k.kind == "s":
+                        at = k.data.decode("utf-8", "surrogateescape")
+                        k.data = self._name(at, kind).encode("utf-8", "surrogateescape")
+                        inner = self._child(kind, table, key, at)
+                    self._walk(v, inner, table, key, at, depth + 1)
 
     def _json(self, data: Any, kind: str, table: str, key: str, name: str, depth: int) -> Any:
         if isinstance(data, dict):
-            return {
-                self._name(k, kind): self._json(v, self._child(kind, table, key, k), table, key, k, depth + 1)
-                for k, v in data.items()
-            }
+            with self.together():
+                return {
+                    self._name(k, kind): self._json(v, self._child(kind, table, key, k), table, key, k, depth + 1)
+                    for k, v in data.items()
+                }
         if isinstance(data, list):
             return [self._json(v, kind, table, key, name, depth + 1) for v in data]
         if isinstance(data, str):
@@ -577,7 +588,7 @@ class Cleaner:
     def _text(self, text: str, kind: str, table: str, key: str, name: str) -> str:
         """A text that holds nothing else."""
         if kind in FAKES:
-            return self._fake(text, kind, table, key)
+            return self._fake(text, kind, table, key, name)
         if kind == "token":
             return self.scrub(text) if _TOKEN.fullmatch(text) and not _PHONE.search(text) else ""
         if kind in ("blank", "clear", "secret"):
@@ -599,14 +610,19 @@ class Cleaner:
         made = self._emails(text)
         return made if re.fullmatch(r"(?:user-\w+@example\.invalid[\s,;]*)+", made) else ""
 
-    def _fake(self, text: str, kind: str, table: str, key: str) -> str:
+    def _fake(self, text: str, kind: str, table: str, key: str, name: str) -> str:
         bare = text.strip()
         if not bare or bare.lower() in _SWITCH:
             return text
         if _has_at(bare) and kind != "street" and _EMAIL.search(bare):
             made = self._emails(bare)
-            # "Ada Birch <ada@shop.example>": the address alone.
-            return made if made.count(" ") == 0 or "," in made else " ".join(re.findall(r"user-\w+@\S+?invalid", made))
+            beside = _EMAIL.sub(" ", bare)
+            if not re.search(r"[^\W_]", beside):
+                return made
+            # "Ada Birch <ada@shop.example>", "Birch, ada@shop.example": the addresses alone.
+            if kind in ("first", "last", "name"):
+                self._learn(kind, beside)
+            return ", ".join(_EMAIL.findall(made))
         # `checkout_phone_field` = "optional" is a setting, and nobody's number. Any other
         # words in a field for one, such as "ask for Ada", are somebody's.
         if kind == "phone" and bare in ("optional", "required", "hidden"):
@@ -620,7 +636,25 @@ class Cleaner:
         if nobody:
             return "" if kind == "zip" else self._text(text, "deny", table, key, "")
         self._learn(kind, bare)
+        if self.collect and kind in ("first", "last"):
+            self._pair(kind, bare, name or key)
         return self.faker.value(kind, bare)
+
+    def _pair(self, kind: str, value: str, name: str) -> None:
+        """Ada in one field and Birch in the next are Ada Birch."""
+        parts = self.parts.setdefault(_PART.sub("", snake(name)), {})
+        parts[kind] = value
+        if len(parts) == 2 and len(parts["first"]) > 1:
+            self._learn("name", f"{parts['first']} {parts['last']}")
+
+    @contextlib.contextmanager
+    def together(self, parts: dict[str, dict[str, str]] | None = None) -> Iterator[None]:
+        """What is read now belongs to one record: a row, its metadata, an array in it."""
+        before, self.parts = self.parts, {} if parts is None else parts
+        try:
+            yield
+        finally:
+            self.parts = before
 
     def scrub(self, text: str, place: str = "") -> str:
         """A text that is kept, with the real values in it replaced."""
@@ -735,6 +769,8 @@ class Table:
     #: The key and value columns of a table of those.
     keyed: tuple[str, str] | None
     empty: bool = False
+    #: The columns that say whose row it is, in a table of keys and values.
+    owner: list[str] = field(default_factory=list)
 
 
 def _query(cur, statement: str, args: Any = None) -> list[tuple]:
@@ -803,6 +839,8 @@ def read_schema(cur, policy: Policy, prefix: str | None = None) -> tuple[str, li
         names = {c[0] for c in columns}
         keyed = next((k for k in KEYS if set(k) <= names), None)
         table = Table(full, name, blog, [c[0] for c in columns if c[4] == "PRI"], [], {}, keyed)
+        if keyed:
+            table.owner = [c[0] for c in columns if c[0].endswith("_id") and c[4] != "PRI" and c[1] not in TEXT_TYPES]
         for column, kind, nullable, limit, _key, generated in columns:
             if generated:
                 continue
@@ -965,7 +1003,7 @@ class Work:
 
     def rows(self, t: Table) -> Iterator[dict[str, Any]]:
         columns = [*t.key, *(c.name for c in t.text if c.name not in t.key)]
-        extra = ["post_id"] if t.name == "postmeta" and t.blog and "post_id" not in columns else []
+        extra = [c for c in t.owner if c not in columns]
         for values in self.stream(f"SELECT {', '.join(map(quote, columns + extra))} FROM {quote(t.full)}"):
             yield dict(zip(columns + extra, values, strict=True))
 
@@ -973,8 +1011,14 @@ class Work:
         # Nothing is replaced yet, so what it makes of a value does not matter.
         cleaner = Cleaner(self.policy, known, Faker(""), collect=True)
         for t in self.tables:
+            owners: dict[tuple, dict[str, dict[str, str]]] = {}
             for row in self.rows(t) if t.text else ():
-                self.row(t, cleaner, row)
+                # A customer's metadata is a row for each name, in any order.
+                owner = tuple(row[c] for c in t.owner)
+                with cleaner.together(owners.get(owner) if owner else None):
+                    self.row(t, cleaner, row)
+                    if owner and cleaner.parts:
+                        owners[owner] = cleaner.parts
 
     def prepare(self) -> None:
         """The rows that go: history, and what belongs to nothing any more."""
