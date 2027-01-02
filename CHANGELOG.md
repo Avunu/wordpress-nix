@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.7.0](https://github.com/Avunu/wordpress-nix/compare/v3.6.0...v3.7.0) (2027-01-02)
+
+
+### Features
+
+* sanitize a copy of a site's database ([#171](https://github.com/Avunu/wordpress-nix/issues/171)) ([10ff8e8](https://github.com/Avunu/wordpress-nix/commit/10ff8e85670c10df2737528ccada4ce5e0ef1a43))
+
 ## [3.6.0](https://github.com/Avunu/wordpress-nix/compare/v3.5.1...v3.6.0) (2027-01-01)
 
 
